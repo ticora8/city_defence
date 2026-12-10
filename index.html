@@ -408,11 +408,54 @@ const Snd = {
     if (this.ac) { this.ac.resume(); return; }
     const ac = this.ac = new (window.AudioContext || window.webkitAudioContext)();
     this.master = ac.createGain(); this.master.gain.value = this.muted ? 0 : 0.8; this.master.connect(ac.destination);
-    this.sfx = ac.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
+    // 효과음 → 컴프레서(펀치감·음량 고르게) → 마스터. 폭발은 리버브(야외 메아리)로도 보냄
+    this.comp = ac.createDynamicsCompressor();
+    this.comp.threshold.value = -20; this.comp.knee.value = 12; this.comp.ratio.value = 4; this.comp.attack.value = 0.003; this.comp.release.value = 0.25;
+    this.comp.connect(this.master);
+    this.sfx = ac.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.comp);
     this.music = ac.createGain(); this.music.gain.value = 0.32; this.music.connect(this.master);
     const len = ac.sampleRate * 1.5, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
+    // 갈색 잡음: 저음이 많은 "우르르" 소리 (폭발 몸통용)
+    const bb = ac.createBuffer(1, len, ac.sampleRate), bd = bb.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; }
+    this.brown = bb;
+    // 리버브: 1.8초 동안 잦아드는 잡음 임펄스 (스테레오)
+    const ir = ac.createBuffer(2, ac.sampleRate * 1.8, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3.2); }
+    this.verb = ac.createConvolver(); this.verb.buffer = ir;
+    this.verbIn = ac.createGain(); this.verbIn.gain.value = 0.5;
+    this.verbIn.connect(this.verb).connect(this.comp);
+    // 디스토션: 폭발에 거친 질감
+    this.drive = ac.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 3) / Math.tanh(3); }
+    this.drive.curve = curve; this.drive.connect(this.sfx);
+  },
+  // 폭발 1개: size 0.3(작은 펑) ~ 1.5(건물 붕괴급 쾅). 순간 파열음 + 저음 쿵 + 우르르 몸통 + 파편 + 메아리
+  boom(size, t0) {
+    if (!this.ac) return;
+    const ac = this.ac, t = t0 ?? ac.currentTime, s = size, dur = 0.35 + 0.65 * s, pr = 0.9 + Math.random() * 0.2;
+    // ① 파열음: 아주 짧고 날카로운 "팍"
+    this.noiseBurst('highpass', 2500 * pr, 1200, 0.7, t, 0.03 + 0.02 * s, 0.45 * Math.min(1.2, s));
+    // ② 저음 쿵: 배를 울리는 낮은 음이 빠르게 떨어짐
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(120 * pr, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.25 + 0.3 * s);
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.9 * Math.min(1.3, s), t + 0.006); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.3 + 0.4 * s);
+    o.connect(og).connect(this.sfx); o.start(t); o.stop(t + 0.75 + 0.4 * s);
+    // ③ 몸통: 갈색 잡음 → 점점 어두워지는 필터 → 디스토션 (+ 메아리)
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = this.brown; f.type = 'lowpass'; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(1800 * pr + 900 * s, t); f.frequency.exponentialRampToValueAtTime(90, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.1 * Math.min(1.3, s), t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(f).connect(g); g.connect(this.drive);
+    const send = ac.createGain(); send.gain.value = 0.35 + 0.25 * s; g.connect(send).connect(this.verbIn);
+    n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.05);
+    // ④ 파편: 흩어지며 떨어지는 작은 타닥 소리
+    const bits = Math.round(2 + 4 * s);
+    for (let i = 0; i < bits; i++) this.noiseBurst('bandpass', 2500 + Math.random() * 3000, 1500, 3, t + 0.06 + Math.random() * 0.35 * (0.5 + s), 0.03, 0.05 + 0.05 * s);
   },
   setMuted(m) {
     this.muted = m;
@@ -438,19 +481,29 @@ const Snd = {
     s.connect(f).connect(g).connect(dest || this.sfx); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   },
   // 효과음
-  launch() { if (!this.ac) return; const t = this.ac.currentTime;
-    this.noiseBurst('bandpass', 700, 3200, 1.2, t, 0.35, 0.35);
-    this.osc('sawtooth', 180, 900, t, 0.25, 0.08); },
-  explode(big) { if (!this.ac) return; const t = this.ac.currentTime;
-    this.noiseBurst('lowpass', big ? 1800 : 2600, 80, 0.7, t, big ? 1.1 : 0.6, big ? 0.9 : 0.55);
-    this.osc('sine', big ? 110 : 160, 35, t, big ? 0.8 : 0.4, big ? 0.7 : 0.35); },
+  // 요격 미사일 발사: 포대가 "퉁" 밀어내는 반동 + 로켓 모터가 "슈우우욱" 멀어짐 + 점화 지글거림
+  launch() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    if (t - (this.lastLaunch || 0) < 0.04) return; this.lastLaunch = t;
+    this.osc('sine', 150, 48, t, 0.16, 0.65);                                       // 퉁 (반동)
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();   // 슈우욱 (로켓 모터)
+    n.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 0.9;
+    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.08); f.frequency.exponentialRampToValueAtTime(700, t + 0.6);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    n.connect(f).connect(g).connect(this.sfx);
+    const send = ac.createGain(); send.gain.value = 0.25; g.connect(send).connect(this.verbIn);
+    n.start(t, Math.random()); n.stop(t + 0.65);
+    this.noiseBurst('highpass', 7000, 4000, 0.7, t, 0.12, 0.12); },                // 점화 지글
+  explode(big) { this.boom(big ? 1.2 : 0.7); },
   hitBuilding() { if (!this.ac) return; const t = this.ac.currentTime;
-    this.explode(true);
-    this.osc('square', 140, 45, t + 0.05, 0.6, 0.12);
-    this.noiseBurst('highpass', 3000, 1500, 0.5, t + 0.15, 0.7, 0.12); },  // 잔해 떨어지는 소리
+    this.boom(1.35);
+    this.noiseBurst('lowpass', 700, 80, 0.6, t + 0.12, 0.9, 0.35);                // 무너지는 우르르
+    for (let i = 0; i < 5; i++) this.noiseBurst('bandpass', 1500 + Math.random() * 1500, 600, 2, t + 0.25 + i * 0.09 + Math.random() * 0.05, 0.06, 0.12); },  // 잔해 떨어지는 소리
   collapse() { if (!this.ac) return; const t = this.ac.currentTime;
-    this.noiseBurst('lowpass', 900, 60, 0.5, t, 2.2, 0.8);
-    this.osc('sine', 70, 25, t, 2, 0.6); },
+    this.boom(1.5);
+    const n = this.ac.createBufferSource(), f = this.ac.createBiquadFilter(), g = this.ac.createGain();
+    n.buffer = this.brown; f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(60, t + 2.2);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    n.connect(f).connect(g).connect(this.sfx); n.start(t); n.stop(t + 2.3); },
   warn() { if (!this.ac) return; const t = this.ac.currentTime;
     this.osc('square', 1046, 1046, t, 0.09, 0.07); this.osc('square', 784, 784, t + 0.13, 0.09, 0.07); },
   warnMirv() { if (!this.ac) return; const t = this.ac.currentTime;
@@ -559,14 +612,21 @@ const Snd = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
     o.connect(g).connect(this.sfx); o.start(t); o.stop(t + 0.9);
     this.noiseBurst('bandpass', 900, 2200, 2, t, 0.8, 0.12); },
-  // 기관총 발사: 짧고 건조한 "탁"
-  mgShot() { if (!this.ac) return; const t = this.ac.currentTime;
-    if (t - (this.lastMg || 0) < 0.05) return; this.lastMg = t;
-    this.noiseBurst('bandpass', 2500, 900, 1.5, t, 0.05, 0.22); this.osc('square', 180, 90, t, 0.04, 0.05); },
-  // 기관총 탄 폭발: 작은 "퍽"
+  // 발칸포 발사: 묵직하게 "두두두" 끊어지는 총성 (낮은 쿵 + 짧은 파열 + 약한 메아리)
+  mgShot() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    if (t - (this.lastMg || 0) < 0.06) return; this.lastMg = t;
+    this.osc('sine', 110 + Math.random() * 20, 45, t, 0.07, 0.4);
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = this.noise; f.type = 'lowpass'; f.Q.value = 0.7;
+    f.frequency.setValueAtTime(3500, t); f.frequency.exponentialRampToValueAtTime(400, t + 0.07);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    n.connect(f).connect(g); g.connect(this.drive);
+    const send = ac.createGain(); send.gain.value = 0.15; g.connect(send).connect(this.verbIn);
+    n.start(t, Math.random()); n.stop(t + 0.1); },
+  // 발칸포 탄이 맞았을 때: 작은 "퍽"
   mgPop() { if (!this.ac) return; const t = this.ac.currentTime;
-    if (t - (this.lastPop || 0) < 0.05) return; this.lastPop = t;
-    this.noiseBurst('lowpass', 1800, 200, 0.8, t, 0.12, 0.18); },
+    if (t - (this.lastPop || 0) < 0.06) return; this.lastPop = t;
+    this.boom(0.32); },
   // 특수 단계 경보: 오르내리는 사이렌
   alarm() { if (!this.ac) return; const t = this.ac.currentTime;
     for (let i = 0; i < 4; i++) { this.osc('sawtooth', 660, 990, t + i * 0.5, 0.25, 0.07); this.osc('sawtooth', 990, 660, t + i * 0.5 + 0.25, 0.25, 0.07); } },
@@ -595,28 +655,17 @@ const Snd = {
   kill(kind) { if (!this.ac) return; const t = this.ac.currentTime;
     if (t - (this.lastKill || 0) < 0.035) return;
     this.lastKill = t;
-    if (kind === 'normal' || kind === 'warhead') {   // 일반·탄두: "펑!" 하고 터지는 파열음 + 낮은 쿵
-      this.noiseBurst('bandpass', 2200, 300, 1.2, t, 0.35, 0.5);
-      this.osc('sine', 180, 45, t, 0.35, 0.4);
-      this.noiseBurst('highpass', 4000, 2000, 0.6, t + 0.04, 0.25, 0.12);   // 파편 지글거림
-      return;
-    }
-    if (kind === 'fast' || kind === 'hyper') {   // 고속·초고속: 날카롭게 "탕!" 깨지는 고음 + 짧은 폭발
-      this.noiseBurst('highpass', 5000, 1500, 0.8, t, 0.18, 0.4);
-      this.osc('square', 1800, 600, t, 0.12, 0.07);
-      this.explode(false);
-    } else if (kind === 'mirv') {     // 다탄두: 땅이 울리는 묵직한 "쿠웅" + 낮은 울림
-      this.explode(true);
-      this.osc('sine', 60, 28, t, 1.1, 0.55);
-      this.noiseBurst('lowpass', 500, 60, 0.7, t + 0.08, 1.2, 0.35);
-    } else if (kind === 'turn' || kind === 'turn2') {   // 꺾는 미사일: 금속성 "팅~" 울림 + 폭발
-      this.osc('triangle', 1320, 1240, t, 0.5, 0.09);
-      this.osc('triangle', 1987, 1900, t, 0.35, 0.05);
-      this.explode(false);
-    } else if (kind === 'shard') {    // 분열 조각: 짧고 맑은 "틱-펑"
-      this.osc('sine', 2600, 1800, t, 0.12, 0.06);
-      this.noiseBurst('bandpass', 3000, 800, 1.5, t, 0.18, 0.3);
-    } else this.explode(false);
+    // 모든 미사일은 진짜 폭발음(boom) 바탕에, 종류에 따라 크기·질감만 다르게
+    if (kind === 'normal' || kind === 'warhead' || kind === 'sub') this.boom(0.75);   // 일반·탄두·보스 자탄: 펑!
+    else if (kind === 'fast' || kind === 'hyper') {                                  // 고속·초고속: 더 날카롭게 "콰직!"
+      this.noiseBurst('highpass', 4500, 2000, 0.8, t, 0.06, 0.4);
+      this.boom(0.65);
+    } else if (kind === 'mirv') {                                                    // 다탄두: 묵직한 "콰아앙" + 긴 울림
+      this.boom(1.3);
+      this.noiseBurst('lowpass', 400, 50, 0.7, t + 0.1, 1.3, 0.3);
+    } else if (kind === 'turn' || kind === 'turn2' || kind === 'glide') this.boom(0.85);
+    else if (kind === 'shard' || kind === 'split') this.boom(0.5);                    // 분열 조각: 작은 펑
+    else this.boom(0.7);
   },
   refill() { if (!this.ac) return; const t = this.ac.currentTime;
     [523, 659, 784, 1047].forEach((f, i) => this.osc('triangle', f, f, t + 0.15 + i * 0.07, 0.15, 0.14)); },
@@ -1523,7 +1572,7 @@ function update(dt) {
         shake = Math.max(shake, 0.15); Snd.chargeShot();
       }
       if (m.charged) { shake = Math.max(shake, 0.25); Snd.explode(true); }
-      if (m.mg) Snd.mgPop(); else Snd.explode(false);
+      if (m.mg) Snd.mgPop(); else Snd.boom(0.5);   // 요격탄 공중 폭발 (맞히면 격추음이 더해짐)
     }
   }
   const shards = [];
