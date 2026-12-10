@@ -329,7 +329,8 @@ const ITEM_AMMO = 5;                     // 탄약 아이템: +5발
 const BIG_BLAST_MULT = 1;                // (요격범위 아이템은 없어짐)
 const SLOW_FACTOR = 0.2;                 // (감속 아이템은 없어짐 — slowT는 항상 0)
 // 폭죽탄: 조준점에서 일반 요격 폭발 + 360도 사방으로 자탄 12발. 자탄 요격범위 15, 안 맞으면 계속 날아감
-const FW_SHOTS = 10, FW_N = 24,FW_R = 15, FW_SPEED = 0.9;
+const FW_SHOTS = 10, FW_N = 24, FW_R = 15, FW_SPEED = 0.72;   // 자탄 속도: 요격탄의 0.72배 (예전 0.9에서 20% 느리게)
+const FW_SAFE = 0.1;   // 자탄이 터져 나온 뒤 이 시간(초) 동안은 맞아도 안 터지고 퍼짐 (원탄이 맞힌 미사일 위에서 한꺼번에 터지지 않게)
 let fwLeft = 0, lastSpecial = '';   // lastSpecial: 마지막에 먹은 특수탄 ('spread' / 'fw')
 const ITEM_TYPES = {
   ammo:   { icon: '🚀', color: '#38bdf8', name: `탄약 +${ITEM_AMMO}` },
@@ -1281,7 +1282,7 @@ function countHit(bl, isMissile) {
       Snd.comboUp(2); Snd.refill();
     }
     if (combo === COMBO_MG_AT && !stageMG) {                         // 7콤보: 포대가 12초간 발칸포
-      mgT = MG_TIME; mgCD = 0;
+      mgT = Math.max(mgT, 0) + MG_TIME; mgCD = 0;   // 이전 단계에서 남은 발칸포 시간이 있으면 더해짐
       popups.push({ x: W / 2, y: 150, t: 1.8, txt: `${combo}콤보 🔫 발칸포 ${MG_TIME}초! 꾹 누르세요`, big: true });
       Snd.comboUp(3); Snd.itemGet('mg');
     }
@@ -1338,7 +1339,7 @@ function collectItem(it) {
   if (it.type === 'ammo') { ammo += ITEM_AMMO; ammoFlash = 1.2; }
   else if (it.type === 'spread') { spreadLeft += SPREAD_SHOTS; lastSpecial = 'spread'; }
   else if (it.type === 'fw') { fwLeft += FW_SHOTS; lastSpecial = 'fw'; }
-  else if (it.type === 'mg') { mgT = stageMG ? 0 : Math.max(mgT, 0) + UFO_MG_TIME; mgCD = 0; }   // 발칸포 12초 (쓰던 중이면 더해짐)
+  else if (it.type === 'mg') { mgT = Math.max(mgT, 0) + UFO_MG_TIME; mgCD = 0; }   // 발칸포 10초 (쓰던 중이면 더해짐, 특수 단계에서 먹으면 다음 단계용으로 쌓임)
   else if (it.type === 'repair') { const b = repairOne(); if (!b) { ammo += ITEM_AMMO; txt = `탄약 +${ITEM_AMMO}`; } else txt = '수리 완료!'; }
   popups.push({ x: it.x, y: it.y - 24, t: 1.4, txt: ITEM_TYPES[it.type].icon + ' ' + txt, big: true });
   for (let i = 0; i < 12; i++) particles.push({ x: it.x, y: it.y, vx: rand(-90, 90), vy: rand(-90, 60), life: 0.6, max: 0.6, size: rand(1.5, 3), color: '255,255,200', glow: true });
@@ -1372,7 +1373,7 @@ function nextStage() {
   if (state !== 'clear' && state !== 'shop') return;
   $('clearCard').classList.add('hidden'); $('shopCard').classList.add('hidden'); $('overlay').classList.add('hidden');
   state = 'play';
-  combo = 0; items = []; bigT = 0; slowT = 0; mgT = 0;   // 콤보·아이템 효과는 단계마다 새로 (남은 확산탄은 다음 단계로 이어짐)
+  combo = 0; bigT = 0; slowT = 0;   // 콤보는 단계마다 새로. 떨어지는 아이템·남은 확산탄·폭죽탄·발칸포 시간은 다음 단계로 그대로 이어짐
   startStage(level + 2);   // 건물·탄약은 그대로, 미사일만 새로
 }
 // 결과 카드에서 확인: 매 단계 끝마다 보급 3가지 중 1가지 선택
@@ -1480,7 +1481,7 @@ function update(dt) {
   }
   // 아이템 효과 시간
   if (bigT > 0) bigT -= dt;
-  if (mgT > 0 && !(waveBreak > 0) && (mgT -= dt) <= 0) {   // 웨이브 사이 쉬는 동안은 발칸포 시간이 줄지 않음                 // 발칸포 12초 끝 → 원래 포대로
+  if (mgT > 0 && !(waveBreak > 0) && !stageMG && (mgT -= dt) <= 0) {   // 특수 단계(무제한 발칸포) 동안은 남은 발칸포 시간을 아껴 둠   // 웨이브 사이 쉬는 동안은 발칸포 시간이 줄지 않음                 // 발칸포 12초 끝 → 원래 포대로
     mgT = 0;
     if (!stageMG) { popups.push({ x: site.x, y: site.y - 90, t: 1.8, txt: '🔫 발칸포 끝 — 포대로 복귀', big: true, red: true }); Snd.empty(); }
   }
@@ -1580,19 +1581,22 @@ function update(dt) {
       m.vx = Math.cos(na) * sp; m.vy = Math.sin(na) * sp;
     }
     if (m.mg) {                                      // 기관총 탄: 조준점에서 멈추지 않고 화면 끝까지 날아가며, 닿는 것이 있으면 그 자리에서 터짐
-      if (mgHit(m, dt)) { m.dead = true; addBlast(m.x, m.y, m.r, m.color).shot = m.vol || m; if (m.pellet) Snd.explode(false); else Snd.mgPop(); }
+      if (m.safe > 0) m.safe -= dt;                  // 막 터져 나온 폭죽 자탄: 잠깐은 안 터지고 퍼져 나감
+      else if (mgHit(m, dt)) { m.dead = true; addBlast(m.x, m.y, m.r, m.color).shot = m.vol || m; if (m.pellet) Snd.explode(false); else Snd.mgPop(); }
       else if (m.x < -20 || m.x > W + 20 || m.y < -20 || m.y > GROUND) m.dead = true;
       continue;
     }
+    // 폭죽탄 원탄: 날아가다 미사일·폭격기·UFO·아이템에 맞으면 그 자리에서 바로 터짐 (안 맞으면 지정 위치에서 터짐)
+    if (m.fw && mgHit(m, dt)) { m.tx = m.x; m.ty = m.y; }
     if ((m.tx - m.x) * m.vx + (m.ty - m.y) * m.vy <= 0) {
       m.dead = true;
       const bl = addBlast(m.tx, m.ty, m.mg ? MG_R : curInterceptR() * (m.charged ? CHARGE_MULT : 1), m.mg ? '255,220,120' : m.charged ? '255,170,60' : bigT > 0 ? '255,150,60' : undefined); bl.shot = m;
-      if (m.fw) {                                    // 폭죽탄: 사방으로 자탄 12발
+      if (m.fw) {                                    // 폭죽탄: 사방으로 자탄 FW_N발
         bl.color = '240,130,250';
         const sp = interceptSpeed() * FW_SPEED, a0 = rand(0, 6.28);
         for (let i = 0; i < FW_N; i++) {
           const a = a0 + i * 6.2832 / FW_N;
-          interceptors.push({ x: m.tx, y: m.ty, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, trail: [], mg: true, pellet: true, r: FW_R, color: '240,130,250', vol: m });
+          interceptors.push({ x: m.tx, y: m.ty, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, trail: [], mg: true, pellet: true, r: FW_R, color: '240,130,250', vol: m, safe: FW_SAFE });
         }
         shake = Math.max(shake, 0.15); Snd.chargeShot();
       }
