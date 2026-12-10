@@ -33,7 +33,7 @@
     background: #02030a; color: #e0f2fe; font-size: 18px; font-weight: 700; text-align: center; }
   #rotate .ico { font-size: 54px; animation: rot 1.6s ease-in-out infinite; }
   @keyframes rot { 0%, 30% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0deg); } }
-  @media (pointer: coarse) and (orientation: landscape) { #rotate { display: flex; } }
+  body.landscape #rotate { display: flex; }   /* 기기가 실제로 가로일 때만 (스크립트가 판단) */
   .card { background: rgba(8,10,28,.9); border: 1px solid rgba(120,140,255,.3); padding: 28px 34px;
     border-radius: 16px; text-align: center; max-width: 420px; width: 90%; }
   .card h1 { font-size: 30px; margin-bottom: 10px; color: #7dd3fc; letter-spacing: 1px; }
@@ -395,8 +395,18 @@ function resize() {
 }
 setLayout(); resize();
 // 화면을 돌렸을 때: 게임 중이 아니면 새 방향으로 판을 다시 짜고, 게임 중이면 크기만 맞춤
-const phoneLandscape = () => matchMedia('(pointer: coarse) and (orientation: landscape)').matches;
+// 휴대폰이 실제로 가로인지: 게임 칸의 모양이 아니라 기기 방향으로 판단
+// (claude.ai 미리보기 칸처럼 게임 칸이 가로로 넓어도, 휴대폰을 세로로 들고 있으면 안내를 띄우지 않음)
+const phoneLandscape = () => {
+  if (!matchMedia('(pointer: coarse)').matches) return false;   // PC는 해당 없음
+  const o = screen.orientation && screen.orientation.type;
+  if (o) return o.startsWith('landscape');
+  if (typeof window.orientation === 'number') return Math.abs(window.orientation) === 90;   // 예전 아이폰
+  return screen.width > screen.height;
+};
+const syncRotateNotice = () => document.body.classList.toggle('landscape', phoneLandscape());
 function onViewChange() {
+  syncRotateNotice();
   if (state === 'menu' || state === 'over') { setLayout(); reset(); }   // 세로 판 높이를 화면 비율에 다시 맞춤
   else if (!phoneLandscape()) {   // 게임 중 (전체화면 전환·주소창 숨김 등으로 화면이 길어지거나 짧아짐): 판 높이만 다시 맞춤
     const oldH = H; setLayout();   // 건물·포대는 GROUND 기준으로 그려져서 그대로 땅에 붙음
@@ -406,6 +416,8 @@ function onViewChange() {
   resize();
 }
 addEventListener('resize', onViewChange); addEventListener('orientationchange', () => setTimeout(onViewChange, 200));
+if (screen.orientation) screen.orientation.addEventListener('change', () => setTimeout(onViewChange, 200));
+syncRotateNotice();
 if (window.visualViewport) visualViewport.addEventListener('resize', onViewChange);
 
 // ───────────────────────── 사운드 (Web Audio로 직접 합성) ─────────────────────────
