@@ -1,6 +1,6 @@
 ﻿// 오프라인 실행용 서비스 워커
 // 인터넷이 되면 항상 새 버전을 먼저 받아오고(그래서 업데이트가 바로 반영됨), 안 되면 저장해 둔 것으로 실행
-const CACHE = 'city-defense-v19';
+const CACHE = 'city-defense-v20';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './vulcan.mp3', './boom.mp3', './shot.mp3', './item.mp3'];
 
 self.addEventListener('install', e => {

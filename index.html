@@ -148,7 +148,7 @@
           <span class="foe" style="--c:#f472b6"><i></i>2번꺾는 <em data-first="turn2"></em></span>
         </div>
         <div class="rules">
-          <div class="rule" style="--c:#fb923c"><b>🔥 콤보</b><span>요격탄으로 미사일 연속 명중 · 빗나가면 리셋<br>5콤보 탄약 +5 · 7콤보 🔫 발칸포 12초</span></div>
+          <div class="rule" style="--c:#fb923c"><b>🔥 콤보</b><span>요격탄으로 미사일 연속 명중 · 빗나가면 리셋<br>5콤보 탄약 +5 · 7콤보 🔫 발칸포 120발</span></div>
           <div class="rule" style="--c:#38bdf8"><b>🎁 아이템</b><span>UFO를 격추하면 낙하산 투하 · 쏴서 맞히거나 터치로 획득<br>🔱 확산탄 12발 · 🎆 폭죽탄 12발 · 🔫 발칸포 120발<br>먹은 순서대로 쓰고, 다 쓰면 다음 것으로 자동 교체</span></div>
           <div class="rule" style="--c:#a3e635"><b>🚀 탄약</b><span>70발로 시작해 다음 단계로 이어짐<br>✈ 격추하면 충전 · 소형 +3~6 · 중형 +15~50</span></div>
           <div class="rule" style="--c:#fde047"><b>🛠 보급</b><span>단계가 끝날 때마다 하나 선택<br>건물 회복 2칸 · 실탄 +30 · 요격범위 +2</span></div>
@@ -333,6 +333,10 @@ let blastSeq = 0;   // 폭발마다 번호 (분열 조각이 쪼개질 때의 �
 //  3콤보: 탄약 +3발 / 5콤보: 랜덤 아이템 낙하산 / 7콤보: 포대가 12초간 발칸포 (콤보가 이어지는 동안 각 1번)
 const comboMult = () => 1;
 const COMBO_BONUS_AT = 3, COMBO_AMMO = 0, COMBO_ITEM_AT = 5, COMBO_AMMO5 = 5, COMBO_MG_AT = 7;
+const BOSS_RUIN_N = 3;            // 보스가 땅에 떨어지면 주변 건물 3채가 한 번에 무너짐
+const CLOUD_TOP = 0.15, CLOUD_RISE = 1.8, CLOUD_LIFE = 4.2;   // 버섯구름: 고도 15(지상 0 · 화면 위 100)까지 1.8초 동안 솟구친 뒤 4.2초에 사라짐
+let mushrooms = [];   // 피어오르는 버섯구름들
+const COMBO_MG_SHOTS = 120;  // 7콤보 발칸포: 120발 (먹어 둔 발칸포가 있으면 거기에 더해짐)
 const LOW_AMMO = 30;                     // 실탄 부족 경고 기준
 const ITEM_AMMO = 5;                     // 탄약 아이템: +5발
 const BIG_BLAST_MULT = 1;                // (요격범위 아이템은 없어짐)
@@ -911,7 +915,7 @@ function reset() {
   enemies = []; interceptors = []; blasts = []; particles = []; popups = [];
   planes = []; planeTimers = PLANE_TYPES.map(() => null); ammoFlash = 0;
   ammo = START_AMMO; prevAcc = null; gameShots = 0; gameHits = 0; kills = 0;
-  interceptR = INTERCEPT_R_START; combo = 0; points = 0; items = []; rings = []; bigT = 0; slowT = 0; mgT = 0; itemQueue = []; curWeapon = 'normal'; weaponBanner = null;
+  interceptR = INTERCEPT_R_START; combo = 0; points = 0; items = []; rings = []; bigT = 0; slowT = 0; mgT = 0; itemQueue = []; mushrooms = []; curWeapon = 'normal'; weaponBanner = null;
   elapsed = 0; score = 0; shake = 0; reload = 0; flash = 0; over = false;
   perks = { taken: {}, chain: false, maxShots: 0 };
   ufo = null; presses.clear();
@@ -1308,9 +1312,12 @@ function countHit(bl, isMissile) {
       popups.push({ x: bl.x, y: bl.y - 60, t: 1.2, txt: `${combo}콤보 탄약 +${COMBO_AMMO5}발`, big: true });
       Snd.comboUp(2); Snd.refill();
     }
-    if (combo === COMBO_MG_AT && !stageMG) {                         // 7콤보: 포대가 12초간 발칸포
-      mgT = Math.max(mgT, 0) + MG_TIME; mgCD = 0;   // 이전 단계에서 남은 발칸포 시간이 있으면 더해짐
-      popups.push({ x: W / 2, y: 150, t: 1.8, txt: `${combo}콤보 🔫 발칸포 ${MG_TIME}초! 꾹 누르세요`, big: true });
+    if (combo === COMBO_MG_AT && !stageMG) {                         // 7콤보: 발칸포 120발
+      // 먹어 둔 발칸포가 줄에 있으면 거기에 120발을 더하고, 없으면 줄 맨 뒤에 발칸포 120발을 붙임
+      const q = itemQueue.find(q => q.type === 'mg');
+      if (q) q.n += COMBO_MG_SHOTS; else itemQueue.push({ type: 'mg', n: COMBO_MG_SHOTS });
+      mgCD = 0;
+      popups.push({ x: W / 2, y: 150, t: 1.8, txt: `${combo}콤보 🔫 발칸포 +${COMBO_MG_SHOTS}발!`, big: true });
       Snd.comboUp(3); Snd.itemGet('mg');
     }
   }
@@ -1477,6 +1484,16 @@ function hitBuilding(e) {
   if (!over && site.tgt.hp === 0) { over = true; setTimeout(gameOver, 1200); }
 }
 
+// 보스 미사일 착탄: 떨어진 곳에서 가까운 건물(차량 포함) 3채를 한 번에 무너뜨리고 버섯구름
+function bossImpact(e) {
+  const alive = buildings.filter(b => b.hp > 0).sort((a, b) => Math.abs(a.x + a.w / 2 - e.x) - Math.abs(b.x + b.w / 2 - e.x));
+  if (!alive.length) { hitBuilding(e); hitBuilding(e); }            // 남은 건물이 없으면 예전처럼 포대에 2칸 피해
+  for (const b of alive.slice(0, BOSS_RUIN_N)) { b.hp = 1; hitBuilding({ x: b.x + b.w / 2, y: bTop(b), target: b }); }   // 남은 칸과 상관없이 0으로
+  mushrooms.push({ x: e.x, t: 0 });
+  addBlast(e.x, GROUND - 10, 90, '255,180,90', true);
+  for (let i = 0; i < 40; i++) particles.push({ x: e.x + rand(-20, 20), y: GROUND - 4, vx: rand(-260, 260), vy: rand(-60, -5), life: rand(0.8, 1.6), max: 1.6, size: rand(3, 7), color: '150,130,110', smoke: true });   // 땅을 쓸고 퍼지는 먼지
+  shake = 1; flash = 0.6; Snd.collapse(); Snd.explode(true);
+}
 function update(dt) {
   if (introT > 0) { introT -= dt; return; }   // 단계 시작 표시 중: 아직 아무것도 움직이지 않음
   const wNow = weaponNow();                    // 포가 바뀌었으면 화면 가운데에 '○○ 장착' 표시
@@ -1548,7 +1565,7 @@ function update(dt) {
     e.trail.push(e.x, e.y); if (e.trail.length > 120) e.trail.splice(0, 2);
     if (e.kind === 'mirv' && e.y >= e.splitY) { splitMirv(e, born); continue; }
     const ty = e.target.hp > 0 ? bTop(e.target) : GROUND - 4;
-    if (e.y >= ty) { e.dead = true; hitBuilding(e); if (e.kind === 'boss') hitBuilding(e); }   // 보스는 2칸 피해
+    if (e.y >= ty) { e.dead = true; if (e.kind === 'boss') bossImpact(e); else hitBuilding(e); }   // 보스: 주변 건물 3채 파괴 + 버섯구름
   }
   enemies.push(...born);
   dt = pdt;
@@ -2333,6 +2350,44 @@ function drawItem(it) {
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
+// 버섯구름: 불기둥이 고도 15까지 솟구치며 머리가 둥글게 부풀고, 붉은 불빛이 잿빛 연기로 식은 뒤 흩어지며 사라짐
+function drawCloud(c) {
+  const r = Math.min(1, c.t / CLOUD_RISE), ease = 1 - Math.pow(1 - r, 3);
+  const fade = c.t < CLOUD_RISE ? 1 : Math.max(0, 1 - (c.t - CLOUD_RISE) / (CLOUD_LIFE - CLOUD_RISE));
+  const hot = Math.max(0, 1 - c.t / 1.6);                                   // 1(불꽃) → 0(식은 연기)
+  const mix = (a, b) => a.map((v, i) => Math.round(v * hot + b[i] * (1 - hot))).join(',');
+  const core = mix([255, 230, 150], [175, 160, 150]), smoke = mix([240, 120, 50], [105, 95, 92]);
+  const topY = GROUND - GROUND * CLOUD_TOP * ease;                           // 머리 중심 높이 (지상 0 · 화면 위 100 기준 15)
+  const rx = (16 + 38 * ease) * (1 + 0.25 * Math.max(0, c.t - CLOUD_RISE) / CLOUD_LIFE), ry = rx * 0.55;   // 다 오른 뒤엔 천천히 퍼짐
+  const x = c.x;
+  ctx.save(); ctx.globalAlpha = fade;
+  // 땅을 덮는 먼지 치마
+  ctx.fillStyle = `rgba(${smoke},.55)`; ctx.beginPath(); ctx.ellipse(x, GROUND - 3, rx * 1.5, 9 + 5 * ease, 0, 0, 6.28); ctx.fill();
+  // 기둥: 아래가 넓고 위로 갈수록 가늘어짐
+  const sTop = topY + ry * 0.5, wTop = rx * 0.28, wBot = rx * 0.5;
+  const sg = ctx.createLinearGradient(0, GROUND, 0, sTop);
+  sg.addColorStop(0, `rgba(${core},.95)`); sg.addColorStop(1, `rgba(${smoke},.9)`);
+  ctx.fillStyle = sg; ctx.beginPath();
+  ctx.moveTo(x - wBot, GROUND); ctx.quadraticCurveTo(x - wTop * 0.9, (GROUND + sTop) / 2, x - wTop, sTop);
+  ctx.lineTo(x + wTop, sTop); ctx.quadraticCurveTo(x + wTop * 0.9, (GROUND + sTop) / 2, x + wBot, GROUND); ctx.closePath(); ctx.fill();
+  // 기둥을 감싸는 고리 구름
+  if (ease > 0.5) { ctx.strokeStyle = `rgba(${smoke},${0.5 * (ease - 0.5) * 2})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(x, (GROUND + sTop) / 2 + 6, wTop * 2.2, 5, 0, 0, 6.28); ctx.stroke(); }
+  // 머리: 뭉게뭉게 겹친 연기 덩어리 + 가운데 불빛
+  const puffs = [[0, -0.35, 0.62], [-0.55, 0, 0.5], [0.55, 0, 0.5], [-0.3, -0.15, 0.55], [0.3, -0.15, 0.55], [-0.85, 0.25, 0.36], [0.85, 0.25, 0.36], [0, 0.15, 0.55]];
+  for (const [px, py, pr] of puffs) {
+    const cx = x + px * rx, cy = topY + py * ry * 1.6, R = pr * rx;
+    const g = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R);
+    g.addColorStop(0, `rgba(${core},1)`); g.addColorStop(1, `rgba(${smoke},.92)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.28); ctx.fill();
+  }
+  if (hot > 0) {                                                             // 처음엔 머리 속이 시뻘겋게 빛남
+    ctx.globalCompositeOperation = 'lighter';
+    const gl = ctx.createRadialGradient(x, topY, 0, x, topY, rx * 1.2);
+    gl.addColorStop(0, `rgba(255,170,70,${0.6 * hot})`); gl.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, topY, rx * 1.2, 0, 6.28); ctx.fill();
+  }
+  ctx.restore();
+}
 function draw(time) {
   ctx.save();
   if (shake > 0) ctx.translate(rand(-1, 1) * 14 * shake, rand(-1, 1) * 14 * shake);
@@ -2347,6 +2402,7 @@ function draw(time) {
   ctx.fillStyle = '#1b1f2e'; ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20);
   ctx.fillStyle = '#2d3348'; ctx.fillRect(-20, GROUND, W + 40, 4);
   drawSite();
+  for (const c of mushrooms) drawCloud(c);
 
   for (const p of particles) {
     const a = Math.max(0, p.life / p.max);
@@ -2553,6 +2609,7 @@ if (new URLSearchParams(location.search).has('debug')) window.__dbg = {
 };
 function loop(now) {
   const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+  if (state !== 'paused') { for (const c of mushrooms) c.t += dt; mushrooms = mushrooms.filter(c => c.t < CLOUD_LIFE); }   // 버섯구름은 단계 클리어 화면 뒤에서도 끝까지 피어오르다 사라짐
   if (state === 'play') { update(dt); for (const b of buildings) if (b.blinkT > 0) b.blinkT -= dt; if (weaponBanner && (weaponBanner.t -= dt) <= 0) weaponBanner = null; }
   Snd.vulcan(state === 'play' && introT <= 0 && mgOn() && presses.size > 0);   // 발칸포 연사음: 누르는 동안만
   updateFx(dt);
