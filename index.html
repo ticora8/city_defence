@@ -149,7 +149,7 @@
         </div>
         <div class="rules">
           <div class="rule" style="--c:#fb923c"><b>🔥 콤보</b><span>요격탄으로 미사일 연속 명중 · 빗나가면 리셋<br>5콤보 탄약 +5 · 7콤보 🔫 발칸포 12초</span></div>
-          <div class="rule" style="--c:#38bdf8"><b>🎁 아이템</b><span>UFO를 격추하면 낙하산 투하 · 쏴서 맞히거나 터치로 획득<br>🔱 확산탄 5발 · 🎆 폭죽탄 10발 · 🔫 발칸포 10초</span></div>
+          <div class="rule" style="--c:#38bdf8"><b>🎁 아이템</b><span>UFO를 격추하면 낙하산 투하 · 쏴서 맞히거나 터치로 획득<br>🔱 확산탄 12발 · 🎆 폭죽탄 12발 · 🔫 발칸포 10초</span></div>
           <div class="rule" style="--c:#a3e635"><b>🚀 탄약</b><span>70발로 시작해 다음 단계로 이어짐<br>✈ 격추하면 충전 · 소형 +3~6 · 중형 +15~50</span></div>
           <div class="rule" style="--c:#fde047"><b>🛠 보급</b><span>단계가 끝날 때마다 하나 선택<br>건물 회복 2칸 · 실탄 +30 · 요격범위 +2</span></div>
           <div class="rule" style="--c:#fdba74"><b>🎯 조작</b><span>꾹 눌렀다 떼면 차지샷 (탄약 3, 큰 폭발)<br>한 발로 여러 개 → 탄약 환급 · 동시 3발</span></div>
@@ -299,11 +299,10 @@ const BLAST_HIT = 0.3, BLAST_LIFE = 0.6;
 // ── 재미 요소 ──
 // 발칸포 (7콤보·UFO): 12초 동안 포대가 발칸포. 누르고 있으면 0.07초마다 1발씩 연사(무제한), 탄은 안 맞아도 계속 날아감
 const MG_TIME = 12, MG_RATE = 0.07, MG_R = 15, MG_SPEED = 1.6, MG_SPREAD = 8;
-const MG_HOME_R = 110, MG_TURN = 9;  // 발칸포 유도: 손가락에서 110px 안의 미사일을 노림 / 초당 최대 9라디안까지 휨
 let mgT = 0, mgCD = 0, stageMG = false;   // mgT: 발칸포 남은 시간 / stageMG: 특수 단계(5·10·15·20·25…)는 단계 내내 발칸포 (탄약 무한)
 const mgOn = () => mgT > 0 || stageMG;
 // 확산탄 (UFO 아이템): 5번 쏠 수 있음. 1번 쏠 때 5발이 7도 범위로 퍼져 나가고, 탄마다 요격범위 20. 안 맞은 탄은 계속 날아가 뒤의 물체도 격추
-const SPREAD_SHOTS = 5, SPREAD_N = 5, SPREAD_DEG = 7, SPREAD_R = 20, SPREAD_SPEED = 1.2;
+const SPREAD_SHOTS = 12, SPREAD_N = 5, SPREAD_DEG = 7, SPREAD_R = 20, SPREAD_SPEED = 1.2;
 let spreadLeft = 0;
 const MAX_SHOTS = 3;                        // 공중에 동시에 날 수 있는 요격탄 수 (카드로 +1씩)
 const MULTI_AMMO = n => n >= 4 ? 8 : n === 3 ? 5 : n === 2 ? 2 : 0;   // 한 발로 여러 개 격추: 2개 +2 · 3개 +5 · 4개 이상 +8발
@@ -313,7 +312,7 @@ const WAVES = 3, WAVE_SPLIT = [0.3, 0.3], WAVE_BREAK = 2.5, LAST_WAVE_FAST = 0.7
 const BOSS_MG_DMG = 0.5;   // 발칸포 탄 1발이 보스에 주는 피해
 const BOSS_HP = 15,BOSS_PTS = 10, BOSS_AMMO = 10, BOSS_SUBS = 5;
 const SUB_DRAG = 3.5, SUB_IMMUNE = 0.6;   // 보스 자탄: 가로 공기저항(클수록 처음에 빨리 퍼짐) / 퍼지는 동안 요격 안 되는 시간(초)
-const UFO_FROM = 3, UFO_EVERY = [18, 30], UFO_PTS = 10, UFO_MG_TIME = 10;   // UFO: 3단계부터 18~30초마다 지나감. 격추하면 확산탄 5 / 폭죽탄 10 / 발칸포 10초 중 무작위 투하
+const UFO_FROM = 3, UFO_EVERY = [18, 30], UFO_PTS = 10, UFO_MG_TIME = 10;   // UFO: 3단계부터 18~30초마다 지나감. 격추하면 확산탄 12 / 폭죽탄 12 / 발칸포 10초 중 무작위 투하
 const GOLD_CHANCE = 0.07, GOLD_PTS = 5, GOLD_AMMO = 5;     // 황금 미사일: 일반·고속 미사일 중 7%
 const STAGE_INTRO = 1.5, STAGE_INTRO_SPECIAL = 2.5;   // 단계 시작 표시 시간(초) — 이 동안은 게임이 멈춰 있음
 let introT = 0, introMax = STAGE_INTRO;
@@ -329,9 +328,19 @@ const ITEM_AMMO = 5;                     // 탄약 아이템: +5발
 const BIG_BLAST_MULT = 1;                // (요격범위 아이템은 없어짐)
 const SLOW_FACTOR = 0.2;                 // (감속 아이템은 없어짐 — slowT는 항상 0)
 // 폭죽탄: 조준점에서 일반 요격 폭발 + 360도 사방으로 자탄 12발. 자탄 요격범위 15, 안 맞으면 계속 날아감
-const FW_SHOTS = 10, FW_N = 24, FW_R = 15, FW_SPEED = 0.72;   // 자탄 속도: 요격탄의 0.72배 (예전 0.9에서 20% 느리게)
+const FW_SHOTS = 12, FW_N = 24, FW_R = 15, FW_SPEED = 0.72;   // 자탄 속도: 요격탄의 0.72배 (예전 0.9에서 20% 느리게)
 const FW_SAFE = 0.1;   // 자탄이 터져 나온 뒤 이 시간(초) 동안은 맞아도 안 터지고 퍼짐 (원탄이 맞힌 미사일 위에서 한꺼번에 터지지 않게)
 let fwLeft = 0, lastSpecial = '';   // lastSpecial: 마지막에 먹은 특수탄 ('spread' / 'fw')
+// 지금 포대가 쏘는 것: 발칸포 > (마지막에 먹은) 폭죽탄·확산탄 > 기본 요격탄
+const weaponNow = () => mgOn() ? 'mg' : fwLeft > 0 && (spreadLeft === 0 || lastSpecial === 'fw') ? 'fw' : spreadLeft > 0 ? 'spread' : 'normal';
+const WEAPON_NAMES = {
+  mg:     { txt: '🔫 발칸포 장착', color: '#fdba74' },
+  spread: { txt: '🔱 확산탄 장착', color: '#fb923c' },
+  fw:     { txt: '🎆 폭죽탄 장착', color: '#f0abfc' },
+  normal: { txt: '🚀 요격탄 장착', color: '#7dd3fc' },
+};
+const WEAPON_BANNER_TIME = 1.6;   // 포가 바뀌면 화면 가운데에 이름을 크게 1.6초 보여주고 사라짐
+let curWeapon = 'normal', weaponBanner = null;
 const ITEM_TYPES = {
   ammo:   { icon: '🚀', color: '#38bdf8', name: `탄약 +${ITEM_AMMO}` },
   spread: { icon: '🔱', color: '#f97316', name: `확산탄 ${SPREAD_SHOTS}발` },
@@ -855,6 +864,7 @@ function startStage(stage) {
   stageMG = special; bossDue = special;   // 특수 단계: 미사일이 모두 끝나면 보스 등장
   introMax = introT = special ? STAGE_INTRO_SPECIAL : STAGE_INTRO;   // 화면 가운데 'N단계'를 크게 보여주고 1.5초(특수 단계 2.5초) 뒤 시작
   if (special) { Snd.alarm(); Snd.itemGet('mg'); }
+  curWeapon = weaponNow(); weaponBanner = null;   // 단계 시작 때는 '○○ 장착'을 따로 띄우지 않음 (특수 단계는 시작 화면에서 발칸포를 알려 줌)
   spawnT = 0.3;           // 시작 후 첫 미사일까지
   ufoT = rand(8, 20);
   // 배경음악: 1~3단계는 기본 템포, 이후 3단계마다 10%씩 빨라짐 (4~6단계 1.1배, 7~9단계 1.21배 …, 너무 빨라지지 않게 200에서 멈춤)
@@ -880,7 +890,7 @@ function reset() {
   enemies = []; interceptors = []; blasts = []; particles = []; popups = [];
   planes = []; planeTimers = PLANE_TYPES.map(() => null); ammoFlash = 0;
   ammo = START_AMMO; prevAcc = null; gameShots = 0; gameHits = 0; kills = 0;
-  interceptR = INTERCEPT_R_START; combo = 0; points = 0; items = []; rings = []; bigT = 0; slowT = 0; mgT = 0; spreadLeft = 0; fwLeft = 0;
+  interceptR = INTERCEPT_R_START; combo = 0; points = 0; items = []; rings = []; bigT = 0; slowT = 0; mgT = 0; spreadLeft = 0; fwLeft = 0; curWeapon = 'normal'; weaponBanner = null;
   elapsed = 0; score = 0; shake = 0; reload = 0; flash = 0; over = false;
   perks = { taken: {}, chain: false, maxShots: 0 };
   ufo = null; presses.clear();
@@ -1000,7 +1010,7 @@ function ufoDown(bl) {
   const u = ufo; ufo = null; ufoT = rand(UFO_EVERY[0], UFO_EVERY[1]);
   countHit(bl, false);
   addScore(UFO_PTS);
-  // 확산탄 5발 / 폭죽탄 10발 / 발칸포 10초 중 무작위 낙하산 (특수 단계는 이미 발칸포라 앞의 둘 중에서)
+  // 확산탄 12발 / 폭죽탄 12발 / 발칸포 10초 중 무작위 낙하산 (특수 단계는 이미 발칸포라 앞의 둘 중에서)
   const pool = stageMG ? ['spread', 'fw'] : ['spread', 'fw', 'mg'];
   const type = pool[randInt(0, pool.length - 1)];
   items.push({ type, x: clamp(u.x, 30, W - 30), y: Math.max(60, u.y), t: 0, ph: rand(0, 6) }); Snd.itemDrop();
@@ -1160,10 +1170,7 @@ function mgHit(m, dt) {
 function mgShot(px, py) {
   const m = launch(site, null, px + rand(-MG_SPREAD, MG_SPREAD), py + rand(-MG_SPREAD, MG_SPREAD), MG_SPEED);
   m.mg = true; m.auto = true; m.r = MG_R; m.color = '255,220,120';
-  // 유도: 손가락 근처(MG_HOME_R 이내) 미사일·폭탄이 있으면 그쪽으로 조금씩 휘어 날아감
-  let bd = MG_HOME_R;
-  // 보스는 유도 안 함 (S자 기동을 직접 따라가야 함). 특수 단계(무제한 발칸포)는 유도 없이 직선으로만
-  if (!stageMG) for (const e of enemies) { if (e.dead || e.immune > 0 || e.kind === 'boss') continue; const dd = Math.hypot(e.x - px, e.y - py); if (dd < bd) { bd = dd; m.hm = e; } }
+  // 발칸포 탄은 유도 없이 누른 곳을 향해 직선으로만 날아감
   particles.push({ x: m.x, y: m.y, vx: rand(-30, 30), vy: rand(-40, 0), life: 0.15, max: 0.15, size: rand(3, 5), color: '255,220,120', glow: true });
   Snd.mgShot();
 }
@@ -1301,7 +1308,7 @@ function killFx(e) {
   shake = Math.max(shake, big ? 0.25 : 0.12);
 }
 
-// 아이템 낙하 (5콤보): 탄약 +5 / 확산탄 5발 / 폭죽탄 10발 중 무작위
+// 아이템 낙하 (5콤보): 탄약 +5 / 확산탄 12발 / 폭죽탄 12발 중 무작위
 function spawnItem(x, y) {
   const pool = COMBO_ITEMS;
   items.push({ type: pool[randInt(0, pool.length - 1)], x: clamp(x, 30, W - 30), y: Math.max(60, y), t: 0, ph: rand(0, 6) });
@@ -1452,6 +1459,8 @@ function hitBuilding(e) {
 
 function update(dt) {
   if (introT > 0) { introT -= dt; return; }   // 단계 시작 표시 중: 아직 아무것도 움직이지 않음
+  const wNow = weaponNow();                    // 포가 바뀌었으면 화면 가운데에 '○○ 장착' 표시
+  if (wNow !== curWeapon) { curWeapon = wNow; weaponBanner = { ...WEAPON_NAMES[wNow], t: WEAPON_BANNER_TIME }; }
   elapsed += dt;
   reload -= dt;
   if (!over) {
@@ -1573,13 +1582,6 @@ function update(dt) {
   for (const m of interceptors) {
     m.x += m.vx * dt; m.y += m.vy * dt;
     m.trail.push(m.x, m.y); if (m.trail.length > 40) m.trail.splice(0, 2);
-    if (m.hm && !m.hm.dead && enemies.includes(m.hm)) {   // 발칸포 유도탄: 목표 쪽으로 조금씩 방향을 틈
-      const sp = Math.hypot(m.vx, m.vy), a = Math.atan2(m.vy, m.vx);
-      let da = Math.atan2(m.hm.y - m.y, m.hm.x - m.x) - a;
-      da = Math.atan2(Math.sin(da), Math.cos(da));
-      const na = a + clamp(da, -MG_TURN * dt, MG_TURN * dt);
-      m.vx = Math.cos(na) * sp; m.vy = Math.sin(na) * sp;
-    }
     if (m.mg) {                                      // 기관총 탄: 조준점에서 멈추지 않고 화면 끝까지 날아가며, 닿는 것이 있으면 그 자리에서 터짐
       if (m.safe > 0) m.safe -= dt;                  // 막 터져 나온 폭죽 자탄: 잠깐은 안 터지고 퍼져 나감
       else if (mgHit(m, dt)) { m.dead = true; addBlast(m.x, m.y, m.r, m.color).shot = m.vol || m; if (m.pellet) Snd.explode(false); else Snd.mgPop(); }
@@ -2273,6 +2275,24 @@ function drawStageIntro() {
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
+// 포 바뀜 표시: 화면 가운데 '○○ 장착'이 크게 튀어나왔다가 천천히 사라짐
+function drawWeaponBanner() {
+  const b = weaponBanner, p = 1 - b.t / WEAPON_BANNER_TIME;          // 0 → 1
+  const a = Math.min(1, p / 0.1, b.t / 0.9);                         // 빠르게 나타나고 마지막 0.9초 동안 페이드 아웃
+  const sc = p < 0.15 ? 1.5 - 0.5 * (p / 0.15) : 1;                  // 크게 나타나며 제자리로
+  const cy = GROUND * 0.47;
+  ctx.save(); ctx.globalAlpha = a;
+  const band = ctx.createLinearGradient(0, 0, W, 0);
+  band.addColorStop(0, 'rgba(5,8,25,0)'); band.addColorStop(0.5, 'rgba(5,8,25,.65)'); band.addColorStop(1, 'rgba(5,8,25,0)');
+  ctx.fillStyle = band; ctx.fillRect(0, cy - 38, W, 76);
+  ctx.translate(W / 2, cy); ctx.scale(sc, sc);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.min(44, W / 9)}px sans-serif`;
+  ctx.shadowColor = b.color; ctx.shadowBlur = 20;
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(b.txt, 0, 0);
+  ctx.fillStyle = b.color; ctx.fillText(b.txt, 0, 0);
+  ctx.restore(); ctx.textBaseline = 'alphabetic';
+}
 // 아이템: 낙하산에 매달린 색 캡슐 + 아이콘, 반짝이는 테두리
 function drawItem(it) {
   const T = ITEM_TYPES[it.type], x = it.x, y = it.y, sw = Math.sin(it.t * 2 + it.ph) * 0.15;
@@ -2375,6 +2395,7 @@ function draw(time) {
   }
   ctx.globalAlpha = 1;
   if (introT > 0 && state !== 'menu') drawStageIntro();
+  if (weaponBanner && state === 'play') drawWeaponBanner();
   ctx.restore();
   if (flash > 0) { ctx.fillStyle = `rgba(255,80,40,${flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
 }
@@ -2505,7 +2526,7 @@ if (new URLSearchParams(location.search).has('debug')) window.__dbg = {
 };
 function loop(now) {
   const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
-  if (state === 'play') { update(dt); for (const b of buildings) if (b.blinkT > 0) b.blinkT -= dt; }
+  if (state === 'play') { update(dt); for (const b of buildings) if (b.blinkT > 0) b.blinkT -= dt; if (weaponBanner && (weaponBanner.t -= dt) <= 0) weaponBanner = null; }
   Snd.vulcan(state === 'play' && introT <= 0 && mgOn() && presses.size > 0);   // 발칸포 연사음: 누르는 동안만
   updateFx(dt);
   draw(now / 1000);
