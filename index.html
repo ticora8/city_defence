@@ -1,0 +1,2445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 앱처럼 설치 (홈 화면에 추가): 이 파일들은 앱용 사이트에만 있음. 없는 곳에서는 그냥 무시됨 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#02030a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="도시 방어">
+<title>도시 방어 – 미사일 요격 게임</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #02030a; color: #fff; overflow: hidden; touch-action: none;
+    font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif; user-select: none; }
+  #wrap { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; }
+  canvas { display: block; border-radius: 10px; cursor: crosshair; box-shadow: 0 0 60px rgba(80,90,255,.25); }
+  #hud { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; gap: 8px;
+    align-items: center; pointer-events: none; font-weight: 700; font-size: 15px; }
+  .pill { background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.12); padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
+  #hud .sp { flex: 1; }
+  #muteBtn, #pauseBtn { pointer-events: auto; cursor: pointer; font: inherit; color: #fff; font-size: 30px; line-height: 1; padding: 4px 14px; }
+  #score { color: #fde047; }
+  #pauseBtn.hidden2 { visibility: hidden; }
+  #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  /* 휴대폰을 가로로 들면 게임을 가리고 세로로 돌리라는 안내 */
+  #rotate { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: #02030a; color: #e0f2fe; font-size: 18px; font-weight: 700; text-align: center; }
+  #rotate .ico { font-size: 54px; animation: rot 1.6s ease-in-out infinite; }
+  @keyframes rot { 0%, 30% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0deg); } }
+  @media (pointer: coarse) and (orientation: landscape) { #rotate { display: flex; } }
+  .card { background: rgba(8,10,28,.9); border: 1px solid rgba(120,140,255,.3); padding: 28px 34px;
+    border-radius: 16px; text-align: center; max-width: 420px; width: 90%; }
+  .card h1 { font-size: 30px; margin-bottom: 10px; color: #7dd3fc; letter-spacing: 1px; }
+  .card p { line-height: 1.65; margin: 8px 0; color: #cbd5e1; font-size: 15px; }
+  .card .big { font-size: 22px; color: #fff; font-weight: 700; }
+  .card .red { color: #fca5a5; }
+  button.main { margin-top: 16px; font: inherit; font-size: 18px; font-weight: 700; padding: 12px 30px;
+    border: 0; border-radius: 10px; background: #38bdf8; color: #02030a; cursor: pointer; }
+  button.main:hover { background: #7dd3fc; }
+  .shop { display: flex; flex-direction: column; gap: 8px; margin: 12px auto 4px; max-width: 340px; }
+  .shop .opt { font: inherit; font-size: 16px; font-weight: 700; text-align: left; padding: 10px 14px; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgba(125,211,252,.5); background: rgba(56,189,248,.12); color: #e0f2fe; }
+  .shop .opt:hover:not(:disabled) { background: rgba(56,189,248,.3); }
+  .shop .opt:disabled { opacity: .38; cursor: not-allowed; }
+  .shop .cost { float: right; color: #fde047; }
+  .shop small { display: block; font-weight: 400; font-size: 13px; color: #94a3b8; margin-top: 2px; }
+  .pts { color: #fde047; }
+  .reason { color: #f87171; font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .btnRow { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  button.main.sub { background: #475569; color: #e2e8f0; }
+  button.main.sub:hover { background: #64748b; }
+  .hidden { display: none !important; }
+  .stats { margin: 10px auto 4px; border-collapse: collapse; font-size: 17px; color: #e0f2fe; }
+  .stats td { padding: 5px 12px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .stats td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .acc { font-size: 34px; color: #7dd3fc; }
+  /* 이전 단계 대비 등락 (주식 시세처럼: 상승 빨강 ▲ / 하락 파랑 ▼) */
+  .delta { font-size: 15px; font-weight: 700; margin-left: 6px; white-space: nowrap; vertical-align: 4px; }
+  .delta.up { color: #ef4444; } .delta.down { color: #3b82f6; } .delta.same { color: #94a3b8; }
+  /* ── 시작 화면 ── */
+  .card.startCard { max-width: 560px; padding: 22px 24px 18px; background: linear-gradient(180deg, rgba(14,18,48,.94), rgba(6,8,22,.96));
+    border-color: rgba(125,211,252,.35); box-shadow: 0 0 40px rgba(56,189,248,.18), inset 0 1px 0 rgba(255,255,255,.06); }
+  .startCard .title { font-size: 34px; margin-bottom: 2px; background: linear-gradient(90deg, #7dd3fc, #c4b5fd, #f9a8d4);
+    -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  .startCard .tag { margin: 2px 0 12px; color: #e2e8f0; }
+  .foes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px; }
+  .foe { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #e2e8f0; padding: 4px 10px 4px 8px;
+    border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .foe i { width: 14px; height: 4px; border-radius: 2px; background: var(--c); box-shadow: 0 0 8px var(--c); transform: rotate(35deg); }
+  .foe em { font-style: normal; font-weight: 400; font-size: 11px; color: #94a3b8; }
+  .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
+  .rule { position: relative; padding: 7px 10px 7px 12px; border-radius: 10px; font-size: 12px; line-height: 1.45; color: #cbd5e1;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--c) 14%, transparent), rgba(255,255,255,.02));
+    border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); overflow: hidden; }
+  .rule::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); box-shadow: 0 0 10px var(--c); }
+  .rule > b { display: block; font-size: 14px; color: #fff; margin-bottom: 2px; }
+  .rule span { display: block; }
+  .rule.wide { grid-column: 1 / -1; }
+  .rule .hp { color: #f87171; letter-spacing: 1px; text-shadow: 0 0 6px #ef4444; }
+  button.main.go { position: relative; overflow: hidden; margin-top: 16px; padding: 14px 54px; font-size: 20px; border-radius: 999px; color: #fff;
+    background: linear-gradient(90deg, #0ea5e9, #6366f1, #d946ef); background-size: 200% 100%;
+    box-shadow: 0 0 0 0 rgba(99,102,241,.6), 0 6px 24px rgba(99,102,241,.45); animation: goPulse 2s infinite, goFlow 4s linear infinite; }
+  button.main.go::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); animation: goShine 2.6s infinite; }
+  button.main.go:hover { filter: brightness(1.15); }
+  @keyframes goPulse { 0% { box-shadow: 0 0 0 0 rgba(139,92,246,.55), 0 6px 24px rgba(99,102,241,.45); } 70% { box-shadow: 0 0 0 16px rgba(139,92,246,0), 0 6px 24px rgba(99,102,241,.45); } 100% { box-shadow: 0 0 0 0 rgba(139,92,246,0), 0 6px 24px rgba(99,102,241,.45); } }
+  @keyframes goFlow { to { background-position: 200% 0; } }
+  @keyframes goShine { 0% { left: -60%; } 60%, 100% { left: 130%; } }
+  .startCard .keys { margin-top: 6px; font-size: 12px; color: #64748b; }
+  /* 시작 버튼은 카드 아래에 고정 (내용이 길어도 항상 보이게) */
+  .startFoot { position: sticky; bottom: -18px; margin: 0 -24px -18px; padding: 4px 24px 14px;
+    background: linear-gradient(180deg, rgba(6,8,22,0), rgba(6,8,22,.97) 30%); }
+  .card { scrollbar-width: thin; scrollbar-color: rgba(125,211,252,.35) transparent; }
+  .card::-webkit-scrollbar { width: 5px; } .card::-webkit-scrollbar-thumb { background: rgba(125,211,252,.35); border-radius: 3px; }
+  html, body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
+  .card { max-height: 94%; overflow-y: auto; }
+  /* 휴대폰 (가로 화면 높이가 낮거나 폭이 좁을 때) */
+  @media (max-height: 520px), (max-width: 640px) {
+    #hud { top: 5px; left: 6px; right: 6px; gap: 4px; font-size: 11px; }
+    .pill { padding: 3px 7px; }
+    #muteBtn, #pauseBtn { font-size: 22px; padding: 2px 9px; }
+    .card.startCard { padding: 12px 14px 10px; }
+    .startCard .title { font-size: 22px; }
+    .startCard .tag { margin: 0 0 6px; }
+    .foes { gap: 4px; margin-bottom: 6px; } .foe { font-size: 11px; padding: 2px 8px 2px 6px; } .foe em { font-size: 10px; }
+    .rules { gap: 5px; } .rule { font-size: 10.5px; padding: 5px 7px 5px 9px; line-height: 1.35; } .rule > b { font-size: 12px; }
+    button.main.go { margin-top: 10px; padding: 10px 40px; font-size: 16px; }
+    .startCard .keys { display: none; }
+    .startFoot { bottom: -10px; margin: 0 -14px -10px; padding: 2px 14px 10px; }
+    .card { padding: 12px 16px; border-radius: 12px; }
+    .card h1 { font-size: 20px; margin-bottom: 4px; }
+    .card p { font-size: 12px; line-height: 1.45; margin: 4px 0; }
+    .card .big { font-size: 16px; }
+    button.main { margin-top: 8px; font-size: 15px; padding: 8px 22px; }
+  }
+</style>
+</head>
+<body>
+<div id="rotate"><div class="ico">📱</div><div>휴대폰을 세로로 돌려주세요</div></div>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="hud">
+      <span class="pill">⭐ <span class="lbl">점수 </span><span id="score">0</span></span>
+      <span class="pill">☄ <span class="lbl">남은 미사일 </span><span id="left">0</span></span>
+      <span class="sp"></span>
+      <button class="pill hidden2" id="pauseBtn" title="일시정지 (P)">⏸</button>
+      <button class="pill" id="muteBtn" title="소리 켜기/끄기 (M)">🔊</button>
+    </div>
+    <div id="overlay">
+      <div class="card startCard" id="startCard">
+        <h1 class="title">🚀 도시 방어</h1>
+        <p class="tag">우주에서 떨어지는 미사일을 <b>터치</b>해 요격하세요!</p>
+        <div class="foes">
+          <span class="foe" style="--c:#e5e7eb"><i></i>일반</span>
+          <span class="foe" style="--c:#ff4d4d"><i></i>고속</span>
+          <span class="foe" style="--c:#ff1a1a"><i></i>초고속 <em data-first="hyper"></em></span>
+          <span class="foe" style="--c:#c084fc"><i></i>다탄두 <em data-first="mirv"></em></span>
+          <span class="foe" style="--c:#fbbf24"><i></i>1번꺾는 <em data-first="turn"></em></span>
+          <span class="foe" style="--c:#5eead4"><i></i>분열 <em data-first="split"></em></span>
+          <span class="foe" style="--c:#a3e635"><i></i>활강 <em data-first="glide"></em></span>
+          <span class="foe" style="--c:#f472b6"><i></i>2번꺾는 <em data-first="turn2"></em></span>
+        </div>
+        <div class="rules">
+          <div class="rule" style="--c:#fb923c"><b>🔥 콤보</b><span>요격탄으로 미사일 연속 명중 · 빗나가면 리셋<br>5콤보 탄약 +5 · 7콤보 🔫 발칸포 12초</span></div>
+          <div class="rule" style="--c:#38bdf8"><b>🎁 아이템</b><span>UFO를 격추하면 낙하산 투하 · 터치로 획득<br>🔱 확산탄 5발 · 🎆 폭죽탄 5발 · 🔫 발칸포 10초</span></div>
+          <div class="rule" style="--c:#a3e635"><b>🚀 탄약</b><span>70발로 시작해 다음 단계로 이어짐<br>✈ 격추하면 충전 · 소형 +3~6 · 중형 +15~50</span></div>
+          <div class="rule" style="--c:#fde047"><b>🛠 보급</b><span>단계가 끝날 때마다 하나 선택<br>건물 회복 2칸 · 실탄 +30 · 요격범위 +2</span></div>
+          <div class="rule" style="--c:#fdba74"><b>🎯 조작</b><span>꾹 눌렀다 떼면 차지샷 (탄약 3, 큰 폭발)<br>한 발로 여러 개 → 탄약 환급 · 동시 3발</span></div>
+          <div class="rule" style="--c:#a7f3d0"><b>👾 보너스</b><span>UFO 격추: 아이템 1개 무작위 · ✨황금 미사일<br>5의 배수 단계: 발칸포 무제한 + 마지막에 보스 (체력 15 · 발칸포 1발 0.5)</span></div>
+          <div class="rule" style="--c:#f87171"><b>💣 폭격</b><span>7단계~ 중형, 13단계~ 소형 폭격기<br>건물·포대에 맞으면 탄약 -5%</span></div>
+          <div class="rule" style="--c:#94a3b8"><b>🏢 도시</b><span>빌딩 3발 · 집 2발 · 차량 1발<br>단계 끝 보급에서 회복을 고르면 2칸 복구</span></div>
+          <div class="rule wide" style="--c:#ef4444"><b>🛡 최후 방어</b><span>건물·차량이 1개만 남으면 포대 내구도 <b class="hp">■■■■■</b> 5칸 · 포대나 폐허에 맞을 때마다 1칸씩 감소 → 포대가 무너지면 <b>게임끝</b></span></div>
+        </div>
+        <div class="startFoot">
+          <button class="main go" id="startBtn"><span>▶ 방어 시작</span></button>
+          <p class="keys">P 일시정지 · M 소리</p>
+        </div>
+      </div>
+      <div class="card hidden" id="clearCard">
+        <h1 id="clearTitle">1단계 클리어!</h1>
+        <table class="stats">
+          <tr><td>발사한 탄약</td><td><b id="stShots">0</b>발</td></tr>
+          <tr><td>명중한 탄약</td><td><b id="stHits">0</b>발</td></tr>
+        </table>
+        <p class="big">명중률 <span id="stAcc" class="acc">0</span>% <span id="stDelta" class="delta"></span></p>
+        <p>남은 탄약 <b id="stAmmo">0</b>발은 다음 단계로 그대로 이어집니다.</p>
+        <button class="main" id="nextBtn">확인</button>
+      </div>
+      <div class="card hidden" id="shopCard">
+        <h1>🛠 보급 선택</h1>
+        <p>셋 중 <b>하나</b>를 고르세요.</p>
+        <div class="shop" id="cardList"></div>
+        <p id="ownedCards" style="font-size:13px;color:#94a3b8"></p>
+      </div>
+      <div class="card hidden" id="pauseCard">
+        <h1>⏸ 일시정지</h1>
+        <p>게임이 멈췄어요. 준비되면 계속하세요.</p>
+        <button class="main" id="resumeBtn">▶ 계속하기</button>
+      </div>
+      <div class="card hidden" id="overCard">
+        <p class="reason" id="overReason">건물 완전 파괴됨</p>
+        <h1>게임끝</h1>
+        <table class="stats">
+          <tr><td>점수</td><td><b id="finalScore">0</b>점</td></tr>
+          <tr><td>격추한 미사일</td><td><b id="finalKills">0</b>발</td></tr>
+          <tr><td>최종 명중률</td><td><b id="finalAcc">0</b>%</td></tr>
+          <tr><td>도달 단계</td><td><b id="finalStage">1</b>단계</td></tr>
+        </table>
+        <div class="btnRow">
+          <button class="main" id="retryBtn">재도전</button>
+          <button class="main sub" id="homeBtn">처음으로</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+'use strict';
+// ───────────────────────── 기본 설정 ─────────────────────────
+let W = 800, H = 600, GROUND = 540;     // 휴대폰 세로 화면이면 setLayout()에서 바뀜
+const GAME_SPEED = 0.9;                  // 모든 이동 속도 10% 감속 (미사일·탄두·폭탄·항공기·요격 미사일)
+const WARHEAD_SPEED = 162;               // 다탄두에서 갈라진 탄두 속도(px/s) (표에 없어 이전 그대로)
+// ── 단계별 난이도 표 (엑셀 표 그대로) ──
+//  미사일 수: 일반, 고속, 다탄두, 1번꺾는, 분열, 2번꺾는, 활강, 초고속 | 출현간격(초)
+//  | 소형기: 폭탄수, 탄약충전, 주기(초) | 중형폭격기: 폭탄수, 탄약충전, 주기(초, 0=안 나옴)
+//  | 미사일 속도(px/s): 일반, 고속, 다탄두, 1번꺾는, 분열, 2번꺾는, 활강, 초고속
+const STAGE_TABLE = [
+  [15,  5,  0,  0,  0,  0,  0,  0, 1.5,    0,  5, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 1
+  [13,  7,  0,  0,  0,  0,  0,  0, 1.5,    0,  5, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 2
+  [11,  6,  0,  3,  0,  0,  0,  0, 1.5,    0,  5, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 3
+  [10,  6,  0,  4,  0,  0,  0,  0, 1.4,    0,  5, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 4
+  [ 0,  0,  0,  0,  0,  8, 10,  7, 1.4,    0, 10, 10,    0,  0,  0,   100, 180, 130, 160, 140, 170, 140, 260],   // 5 (특수 단계)
+  [13,  7,  3,  5,  0,  0,  0,  2, 1.4,    0,  5, 10,    0,  0,  0,   110, 180, 140, 150, 140, 150, 140, 230],   // 6
+  [10,  7,  4,  7,  0,  0,  0,  2, 1.4,    0,  5, 10,    1, 15, 23,   110, 180, 140, 150, 140, 150, 140, 230],   // 7
+  [ 8,  5,  0, 10,  4,  0,  0,  3, 1.3,    0,  5, 10,    1, 15, 23,   110, 180, 140, 150, 140, 150, 140, 230],   // 8
+  [ 7,  6,  0, 10,  4,  0,  0,  3, 1.3,    0,  5, 10,    2, 15, 23,   120, 180, 140, 150, 140, 150, 140, 230],   // 9
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.0,    0, 10, 10,    0,  0,  0,   120, 180, 140, 160, 160, 180, 140, 260],   // 10 (특수 단계)
+  [ 5,  5,  0,  5,  5,  5,  0,  5, 1.2,    0,  5, 10,    3, 30, 37,   120, 180, 140, 150, 140, 150, 140, 240],   // 11
+  [ 5,  8,  0,  4,  5,  5,  0,  3, 1.2,    0,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 12
+  [ 5,  5,  0,  5,  5,  6,  0,  4, 1.2,    1,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 13
+  [ 5,  7,  0,  5,  5,  5,  0,  3, 1.2,    1,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 14
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.0,    0, 10, 10,    0,  0,  0,   130, 180, 150, 160, 160, 180, 140, 260],   // 15 (특수 단계)
+  [ 0,  0,  5,  8,  7,  9,  0,  1, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 16
+  [ 0,  0,  6,  8,  7,  9,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 17
+  [ 0,  0,  7,  8,  7,  8,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 18
+  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 19
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.0,    0, 10, 10,    0,  0,  0,   130, 180, 180, 150, 180, 180, 140, 260],   // 20 (특수 단계)
+];
+const COUNT_COL = { normal: 0, fast: 1, mirv: 2, turn: 3, split: 4, turn2: 5, glide: 6, hyper: 7 };   // 표에서 각 미사일 수 칸
+const SPEED_COL = { normal: 15, fast: 16, mirv: 17, turn: 18, split: 19, turn2: 20, glide: 21, hyper: 22 };   // 표에서 각 미사일 속도 칸 (분열 조각도 분열미사일 속도)
+const COL_INTERVAL = 8, COL_SMALL = 9, COL_MED = 12;   // 출현간격 / 소형기 3칸 시작 / 중형폭격기 3칸 시작
+const isSpecial = st => st % 5 === 0;               // 특수 단계: 5·10·15·20·25… (포대가 발칸포, 실탄 무한, 마지막에 보스)
+// 21단계부터: 19단계(특수 단계는 20단계)를 기준으로 단계마다 미사일 종류별 +1발, 속도 +2%씩 (나머지 값은 그대로)
+const AFTER_BASE = 19, AFTER_BASE_SPECIAL = 20, AFTER_ADD = 1, AFTER_SPEED_UP = 1.02;
+// 특수(발칸포) 단계는 초고속 미사일을 표의 60%만 (발칸포로 막기 너무 어려웠음)
+const SPECIAL_HYPER_MULT = 0.6;
+const stageRowCache = {};
+function stageRow(stage) {
+  if (!isSpecial(stage)) return stageRowBase(stage);
+  if (!stageRowCache[stage]) {
+    const r = stageRowBase(stage).slice();
+    r[COUNT_COL.hyper] = Math.round(r[COUNT_COL.hyper] * SPECIAL_HYPER_MULT);
+    stageRowCache[stage] = r;
+  }
+  return stageRowCache[stage];
+}
+function stageRowBase(stage) {
+  if (stage <= STAGE_TABLE.length) return STAGE_TABLE[stage - 1];
+  const n = stage - STAGE_TABLE.length, r = STAGE_TABLE[(isSpecial(stage) ? AFTER_BASE_SPECIAL : AFTER_BASE) - 1].slice();
+  for (const k in COUNT_COL) if (!isSpecial(stage) || r[COUNT_COL[k]] > 0) r[COUNT_COL[k]] += n * AFTER_ADD;   // 특수 단계는 20단계에 나오는 종류만 늘림
+  for (const k in SPEED_COL) r[SPEED_COL[k]] *= Math.pow(AFTER_SPEED_UP, n);
+  return r;
+}
+const firstStageWith = col => STAGE_TABLE.findIndex(r => r[col] > 0) + 1;   // 처음 등장하는 단계
+document.querySelectorAll('[data-first]').forEach(el => { const n = firstStageWith(COUNT_COL[el.dataset.first]); el.textContent = n > 1 ? `${n}단계~` : ''; });   // 시작 화면: 처음 나오는 단계 표시
+const MIRV_SPLIT_MIN = 0.7, MIRV_SPLIT_MAX = 0.9;   // 지상=0, 화면 위=100으로 볼 때 70~90 높이에서 분리
+// 1번꺾는 미사일: 고속 미사일의 80% 속도로 내려오다가 중간에 한 번 방향을 꺾어 다른 건물을 노림
+const TURN_AT = [0.4, 0.7];                   // 지상=0, 화면 위=100으로 볼 때 40~70 높이에서 꺾음
+const TURN_BOOST = 1.1;                       // 1번꺾는 미사일: 꺾인 뒤 10% 빨라짐
+const TURN_MIN_ANGLE = 35 * Math.PI / 180;   // 꺾을 때 최소 35도는 방향이 바뀜
+// 2번꺾는 미사일: 고도 60~80에서 1차, 30~50에서 2차로 꺾음. 꺾는 각도는 15도 이상
+const TURN2_AT = [[0.6, 0.8], [0.3, 0.5]];
+const TURN2_MIN_ANGLE = 15 * Math.PI / 180;
+// 미사일 종류별 속도·점수·색상
+const ETYPE = {
+  normal:  { pts: 1, trail: '255,190,120', body: '#e5e7eb', flame: '#ff9f43', glow: '#ffb347', size: 1 },
+  fast:    { pts: 1, trail: '255,80,80',   body: '#ff4d4d', flame: '#ffd0d0', glow: '#ff3b3b', size: 1 },
+  turn:    { pts: 1, trail: '255,170,40', body: '#fbbf24', flame: '#fff1c2', glow: '#f59e0b', size: 1.1 },   // 1번꺾는 미사일
+  turn2:   { pts: 1, trail: '244,114,182', body: '#f472b6', flame: '#fce7f3', glow: '#ec4899', size: 1.1 },   // 2번꺾는 미사일
+  hyper:   { pts: 1, trail: '255,50,50', body: '#ff4d4d', flame: '#ffffff', glow: '#ff1a1a', size: 1 },        // 초고속 미사일 (머리에 빨간 삼각형)
+  mirv:    { pts: 1, trail: '190,130,255', body: '#c084fc', flame: '#f0abfc', glow: '#a855f7', size: 1.6 },
+  warhead: { sp: WARHEAD_SPEED / GAME_SPEED, pts: 1, trail: '232,121,249', body: '#f5d0fe', flame: '#e879f9', glow: '#d946ef', size: 1.1 },
+  bomb:    { sp: 0,            pts: 1, trail: '120,120,130', size: 1 },   // 폭격기가 떨어뜨리는 폭탄 (중력으로 낙하)
+  split:   { pts: 1, trail: '45,212,191', body: '#5eead4', flame: '#ccfbf1', glow: '#14b8a6', size: 1.35 },   // 분열미사일: 처음 맞으면 2개로 쪼개짐
+  shard:   { pts: 1, trail: '94,234,212', body: '#99f6e4', flame: '#ecfeff', glow: '#2dd4bf', size: 0.95 },  // 분열 조각
+  glide:   { pts: 1, trail: '163,230,53', body: '#a3e635', flame: '#ecfccb', glow: '#84cc16', size: 1.15 },   // 활강 미사일: 곡선(S자·좌회전·우회전)으로 내려옴
+  boss:    { pts: 0, trail: '255,90,50', body: '#111827', flame: '#fdba74', glow: '#ef4444', size: 2.6, fixed: 55 },   // 특수 단계 보스: 검은 로켓, S자로 활공 낙하
+  sub:     { pts: 1, trail: '255,120,60', body: '#1f2937', flame: '#fdba74', glow: '#ef4444', size: 1 },   // 보스가 터지며 뿌리는 자탄 7발 (사방으로 흩어져 낙하)
+};
+const INTERCEPT_SPEED = 624;   // 요격탄 속도 (520에서 20% 올림)
+// 실제 적용 속도: 일반·고속·다탄두·1번꺾는 미사일은 단계별 표의 속도, 탄두는 고정값 (× 세로 화면 비율)
+for (const k in SPEED_COL) ETYPE[k].kind = k;
+ETYPE.shard.kind = 'split';   // 조각도 분열미사일과 같은 속도
+const enemySpeed = T => (T.fixed || (SPEED_COL[T.kind] !== undefined ? stageRow(level + 1)[SPEED_COL[T.kind]] : WARHEAD_SPEED)) * SK;
+const interceptSpeed = () => INTERCEPT_SPEED * GAME_SPEED * SK;
+const bombGravity = () => BOMB_GRAVITY * GAME_SPEED * GAME_SPEED * SK;   // 낙하 시간이 10% 길어지도록
+// 요격탄 폭발 반경: 20에서 시작, 단계가 끝날 때 고르는 보급에서 +2씩 (판정은 반경 + 미사일 몸체 4)
+const INTERCEPT_R_START = 20, INTERCEPT_R_UP = 2;
+// 폭발 시간: 터지고 BLAST_HIT초 동안만 미사일을 맞힘, BLAST_LIFE초에 화면에서 사라짐
+const BLAST_HIT = 0.3, BLAST_LIFE = 0.6;
+// ── 재미 요소 ──
+// 발칸포 (7콤보·UFO): 12초 동안 포대가 발칸포. 누르고 있으면 0.07초마다 1발씩 연사(무제한), 탄은 안 맞아도 계속 날아감
+const MG_TIME = 12, MG_RATE = 0.07, MG_R = 15, MG_SPEED = 1.6, MG_SPREAD = 8;
+const MG_HOME_R = 110, MG_TURN = 9;  // 발칸포 유도: 손가락에서 110px 안의 미사일을 노림 / 초당 최대 9라디안까지 휨
+let mgT = 0, mgCD = 0, stageMG = false;   // mgT: 발칸포 남은 시간 / stageMG: 특수 단계(5·10·15·20·25…)는 단계 내내 발칸포 (탄약 무한)
+const mgOn = () => mgT > 0 || stageMG;
+// 확산탄 (UFO 아이템): 5번 쏠 수 있음. 1번 쏠 때 5발이 7도 범위로 퍼져 나가고, 탄마다 요격범위 20. 안 맞은 탄은 계속 날아가 뒤의 물체도 격추
+const SPREAD_SHOTS = 5, SPREAD_N = 5, SPREAD_DEG = 7, SPREAD_R = 20, SPREAD_SPEED = 1.2;
+let spreadLeft = 0;
+const MAX_SHOTS = 3;                        // 공중에 동시에 날 수 있는 요격탄 수 (카드로 +1씩)
+const MULTI_AMMO = n => n >= 4 ? 8 : n === 3 ? 5 : n === 2 ? 2 : 0;   // 한 발로 여러 개 격추: 2개 +2 · 3개 +5 · 4개 이상 +8발
+const CHARGE_TIME = 0.5, CHARGE_COST = 3, CHARGE_MULT = 1.8;   // 꾹 눌렀다 떼기: 0.5초 이상 → 탄약 3발로 1.8배 폭발
+const WAVES = 3, WAVE_SPLIT = [0.3, 0.3], WAVE_BREAK = 2.5, LAST_WAVE_FAST = 0.7;   // 단계 = 3웨이브, 사이 2.5초 휴식, 마지막 웨이브는 출현 간격 70%
+// 보스: 특수 단계에서 미사일이 모두 끝난 뒤 등장. 10발 맞아야 폭발하고, 폭발하며 자탄 7발이 사방으로 흩어져 낙하
+const BOSS_MG_DMG = 0.5;   // 발칸포 탄 1발이 보스에 주는 피해
+const BOSS_HP = 15,BOSS_PTS = 10, BOSS_AMMO = 10, BOSS_SUBS = 5;
+const SUB_DRAG = 3.5, SUB_IMMUNE = 0.6;   // 보스 자탄: 가로 공기저항(클수록 처음에 빨리 퍼짐) / 퍼지는 동안 요격 안 되는 시간(초)
+const UFO_FROM = 3, UFO_EVERY = [18, 30], UFO_PTS = 10, UFO_MG_TIME = 10;   // UFO: 3단계부터 18~30초마다 지나감. 격추하면 확산탄 5 / 폭죽탄 5 / 발칸포 10초 중 무작위 투하
+const GOLD_CHANCE = 0.07, GOLD_PTS = 5, GOLD_AMMO = 5;     // 황금 미사일: 일반·고속 미사일 중 7%
+const STAGE_INTRO = 1.5, STAGE_INTRO_SPECIAL = 2.5;   // 단계 시작 표시 시간(초) — 이 동안은 게임이 멈춰 있음
+let introT = 0, introMax = STAGE_INTRO;
+let lowAmmoWarned = false;   // 실탄 부족 알림을 이미 띄웠는지
+let bossDue = false;         // 이번 단계에 아직 안 나온 보스가 있는지
+let blastSeq = 0;   // 폭발마다 번호 (분열 조각이 쪼개질 때의 폭발에 바로 맞지 않게)
+// 콤보: 요격탄이 미사일을 연속으로 맞힌 횟수. 빗나가면 0으로 (콤보 점수 배율은 없음)
+//  3콤보: 탄약 +3발 / 5콤보: 랜덤 아이템 낙하산 / 7콤보: 포대가 12초간 발칸포 (콤보가 이어지는 동안 각 1번)
+const comboMult = () => 1;
+const COMBO_BONUS_AT = 3, COMBO_AMMO = 0, COMBO_ITEM_AT = 5, COMBO_AMMO5 = 5, COMBO_MG_AT = 7;
+const LOW_AMMO = 30;                     // 실탄 부족 경고 기준
+const ITEM_AMMO = 5;                     // 탄약 아이템: +5발
+const BIG_BLAST_MULT = 1;                // (요격범위 아이템은 없어짐)
+const SLOW_FACTOR = 0.2;                 // (감속 아이템은 없어짐 — slowT는 항상 0)
+// 폭죽탄: 조준점에서 일반 요격 폭발 + 360도 사방으로 자탄 12발. 자탄 요격범위 15, 안 맞으면 계속 날아감
+const FW_SHOTS = 5, FW_N = 12, FW_R = 15, FW_SPEED = 0.9;
+let fwLeft = 0;
+const ITEM_TYPES = {
+  ammo:   { icon: '🚀', color: '#38bdf8', name: `탄약 +${ITEM_AMMO}` },
+  spread: { icon: '🔱', color: '#f97316', name: `확산탄 ${SPREAD_SHOTS}발` },
+  fw:     { icon: '🎆', color: '#e879f9', name: `폭죽탄 ${FW_SHOTS}발` },
+  mg:     { icon: '🔫', color: '#ef4444', name: `발칸포 ${UFO_MG_TIME}초` },   // UFO가 떨어뜨림 (10초)
+};
+const COMBO_ITEMS = ['ammo', 'spread', 'fw'];   // 5콤보 아이템은 이 셋 중 무작위
+// 3단계마다 상점: 모은 포인트(=번 점수)로 한 가지만 선택
+const SHOP_REPAIR_COST = 50, SHOP_RADIUS_COST = 50, SHOP_AMMO_MAX = 50;   // 실탄은 1점당 1발, 최대 50발
+if (!CanvasRenderingContext2D.prototype.roundRect) {   // 구형 iOS Safari 대비
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
+}
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// 화면 구성: 가로 화면은 800×600, 세로 화면(휴대폰)은 폭 480에 화면 비율에 맞춘 세로로 긴 판
+// 세로 판에서는 미사일이 떨어지는 거리가 길어지므로 낙하 속도를 거리 비율(SK)만큼,
+// 항공기는 화면 폭 비율(PK)만큼 맞춰서 체감 속도가 가로 화면과 같게 함
+let portrait = false, SK = 1, PK = 1, stars = [], skyline = [];
+const viewSize = () => window.visualViewport ? [visualViewport.width, visualViewport.height] : [innerWidth, innerHeight];
+const wantPortrait = () => true;   // 가로 화면 사용 안 함: PC·휴대폰 모두 항상 세로 판 (480 × 720~940)
+function setLayout() {
+  portrait = wantPortrait();
+  if (portrait) {
+    const [vw, vh] = viewSize();
+    W = 480; H = Math.round(Math.min(940, Math.max(720, W * vh / vw)) / 10) * 10; GROUND = H - 70;
+  } else { W = 800; H = 600; GROUND = 540; }
+  SK = GROUND / 540; PK = W / 800;
+  stars = Array.from({ length: Math.round(160 * W * GROUND / (800 * 540)) }, () => ({
+    x: Math.random() * W, y: Math.random() * (GROUND - 60), r: Math.random() * 1.4 + 0.3, p: Math.random() * 6.28 }));
+  skyline = [];
+  for (let x = 0; x < W; x += rand(18, 40)) skyline.push({ x, w: rand(20, 46), h: rand(14, 45) });
+  // 구름: 여러 개의 둥근 덩어리로 된 뭉게구름, 천천히 옆으로 흘러감
+  clouds = Array.from({ length: Math.round(9 * W / 800) + 3 }, () => ({
+    x: rand(-100, W + 100), y: rand(30, GROUND * 0.55), s: rand(0.6, 1.4), v: rand(4, 12),
+    puffs: Array.from({ length: randInt(4, 6) }, (_, i) => ({ dx: i * 22 - 50 + rand(-6, 6), dy: rand(-14, 4), r: rand(16, 28) })) }));
+}
+let clouds = [];
+function resize() {
+  const [vw, vh] = viewSize();
+  const s = Math.min(vw / W, vh / H) * 0.98;
+  const dpr = devicePixelRatio || 1;
+  cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+setLayout(); resize();
+// 화면을 돌렸을 때: 게임 중이 아니면 새 방향으로 판을 다시 짜고, 게임 중이면 크기만 맞춤
+const phoneLandscape = () => matchMedia('(pointer: coarse) and (orientation: landscape)').matches;
+function onViewChange() {
+  if (state === 'menu' || state === 'over') { setLayout(); reset(); }   // 세로 판 높이를 화면 비율에 다시 맞춤
+  else if (!phoneLandscape()) {   // 게임 중 (전체화면 전환·주소창 숨김 등으로 화면이 길어지거나 짧아짐): 판 높이만 다시 맞춤
+    const oldH = H; setLayout();   // 건물·포대는 GROUND 기준으로 그려져서 그대로 땅에 붙음
+    if (H !== oldH && site) site.y = GROUND;
+  }
+  if (phoneLandscape()) pauseGame();   // 휴대폰을 가로로 돌리면 일시정지 + '세로로 돌려주세요' 안내
+  resize();
+}
+addEventListener('resize', onViewChange); addEventListener('orientationchange', () => setTimeout(onViewChange, 200));
+if (window.visualViewport) visualViewport.addEventListener('resize', onViewChange);
+
+// ───────────────────────── 사운드 (Web Audio로 직접 합성) ─────────────────────────
+const HYPER_VOL = 1.15;                 // 초고속 미사일 등장음 크기 (15% 크게)
+const MUSIC_BASE_TEMPO = 112;           // 1단계 배경음악 빠르기(BPM)
+const Snd = {
+  ac: null, master: null, sfx: null, music: null, noise: null, muted: false,
+  nextNote: 0, step: 0, timer: null, tempo: 112,
+  init() {
+    if (this.ac) { this.ac.resume(); return; }
+    const ac = this.ac = new (window.AudioContext || window.webkitAudioContext)();
+    this.master = ac.createGain(); this.master.gain.value = this.muted ? 0 : 0.8; this.master.connect(ac.destination);
+    this.sfx = ac.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
+    this.music = ac.createGain(); this.music.gain.value = 0.32; this.music.connect(this.master);
+    const len = ac.sampleRate * 1.5, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = buf;
+  },
+  setMuted(m) {
+    this.muted = m;
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ac.currentTime, 0.05);
+  },
+  env(g, t, a, peak, dec) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
+  },
+  osc(type, f0, f1, t, dur, peak, dest) {
+    const ac = this.ac, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    this.env(g, t, 0.005, peak, dur);
+    o.connect(g).connect(dest || this.sfx); o.start(t); o.stop(t + dur + 0.05);
+  },
+  noiseBurst(type, f0, f1, q, t, dur, peak, dest) {
+    const ac = this.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = this.noise; f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    this.env(g, t, 0.005, peak, dur);
+    s.connect(f).connect(g).connect(dest || this.sfx); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  },
+  // 효과음
+  launch() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.noiseBurst('bandpass', 700, 3200, 1.2, t, 0.35, 0.35);
+    this.osc('sawtooth', 180, 900, t, 0.25, 0.08); },
+  explode(big) { if (!this.ac) return; const t = this.ac.currentTime;
+    this.noiseBurst('lowpass', big ? 1800 : 2600, 80, 0.7, t, big ? 1.1 : 0.6, big ? 0.9 : 0.55);
+    this.osc('sine', big ? 110 : 160, 35, t, big ? 0.8 : 0.4, big ? 0.7 : 0.35); },
+  hitBuilding() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.explode(true);
+    this.osc('square', 140, 45, t + 0.05, 0.6, 0.12);
+    this.noiseBurst('highpass', 3000, 1500, 0.5, t + 0.15, 0.7, 0.12); },  // 잔해 떨어지는 소리
+  collapse() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.noiseBurst('lowpass', 900, 60, 0.5, t, 2.2, 0.8);
+    this.osc('sine', 70, 25, t, 2, 0.6); },
+  warn() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.osc('square', 1046, 1046, t, 0.09, 0.07); this.osc('square', 784, 784, t + 0.13, 0.09, 0.07); },
+  warnMirv() { if (!this.ac) return; const t = this.ac.currentTime;
+    for (let i = 0; i < 3; i++) this.osc('square', 620, 420, t + i * 0.12, 0.1, 0.07); },
+  split() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.noiseBurst('bandpass', 2500, 600, 2, t, 0.25, 0.4);
+    this.osc('sawtooth', 1200, 300, t, 0.3, 0.1); },
+  empty() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.osc('square', 220, 180, t, 0.06, 0.08); this.osc('square', 160, 120, t + 0.08, 0.08, 0.08); },
+  plane() { if (!this.ac) return; const t = this.ac.currentTime;   // 항공기 엔진음 (지나가는 동안 커졌다 작아짐)
+    const o = this.ac.createOscillator(), f = this.ac.createBiquadFilter(), g = this.ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(70, t + 6);
+    f.type = 'lowpass'; f.frequency.value = 420;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 2.5); g.gain.linearRampToValueAtTime(0.0001, t + 6);
+    o.connect(f).connect(g).connect(this.sfx); o.start(t); o.stop(t + 6.1); },
+  bombDrop() { if (!this.ac) return; const t = this.ac.currentTime;   // 떨어지는 폭탄 휘파람 소리
+    this.osc('sine', 1500, 500, t, 1.6, 0.05); },
+  // 프로펠러 폭격기: 낮고 굵은 왕복엔진 소리 + 프로펠러가 공기를 때리는 "부르르" 떨림, 지나가며 커졌다 작아지고 음이 살짝 내려감
+  propPlane(dur) { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    dur = Math.max(2, Math.min(8, dur));
+    const o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter();
+    const chop = ac.createGain(), lfo = ac.createOscillator(), lfoG = ac.createGain(), g = ac.createGain();
+    o1.type = 'sawtooth'; o1.frequency.setValueAtTime(58, t); o1.frequency.linearRampToValueAtTime(58, t + dur * 0.45); o1.frequency.linearRampToValueAtTime(49, t + dur);
+    o2.type = 'square';   o2.frequency.setValueAtTime(87.5, t); o2.frequency.linearRampToValueAtTime(87.5, t + dur * 0.45); o2.frequency.linearRampToValueAtTime(74, t + dur);
+    f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 2;
+    lfo.type = 'sine'; lfo.frequency.value = 22; lfoG.gain.value = 0.45; chop.gain.value = 0.55;   // 프로펠러 떨림
+    lfo.connect(lfoG).connect(chop.gain);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + dur * 0.45); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    const n = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain();   // 바람·엔진 잡음
+    n.buffer = this.noise; n.loop = true; nf.type = 'lowpass'; nf.frequency.value = 300; ng.gain.value = 0.6;
+    o1.connect(f); o2.connect(f); n.connect(nf).connect(ng).connect(f);
+    f.connect(chop).connect(g).connect(this.sfx);
+    [o1, o2, lfo, n].forEach(s => { s.start(t); s.stop(t + dur + 0.05); }); },
+  // 고속 미사일: 바람을 가르며 빠르게 다가오는 "쉬이이익" + 높아졌다 떨어지는 휘파람
+  incoming() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 3;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(3800, t + 0.55); f.frequency.exponentialRampToValueAtTime(1200, t + 0.8);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+    n.connect(f).connect(g).connect(this.sfx); n.start(t, Math.random()); n.stop(t + 0.85);
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(2600, t + 0.45); o.frequency.exponentialRampToValueAtTime(900, t + 0.8);
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.05, t + 0.45); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+    o.connect(og).connect(this.sfx); o.start(t); o.stop(t + 0.85); },
+  // ── 미사일 종류별 개성 있는 효과음 ──
+  // 다탄두 등장: 묵직하게 깔리는 저음 "우우웅" 진동 (느린 떨림) + 내려가는 경고음 3번
+  appearMirv() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    this.warnMirv();
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+    const trem = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(52, t); o.frequency.linearRampToValueAtTime(44, t + 1.4);
+    o2.type = 'sawtooth'; o2.frequency.setValueAtTime(52.8, t); o2.frequency.linearRampToValueAtTime(44.6, t + 1.4);   // 살짝 어긋난 음으로 웅웅거림
+    f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 4;
+    lfo.frequency.value = 6; lg.gain.value = 0.5; trem.gain.value = 0.5; lfo.connect(lg).connect(trem.gain);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    o.connect(f); o2.connect(f); f.connect(trem).connect(g).connect(this.sfx);
+    [o, o2, lfo].forEach(s => { s.start(t); s.stop(t + 1.45); }); },
+  // 다탄두 분리 뒤 탄두들이 흩어지는 "피융-피융-피융"
+  scatter(n) { if (!this.ac) return; const t = this.ac.currentTime;
+    for (let i = 0; i < n; i++) this.osc('square', 1500 - i * 220, 380 - i * 40, t + 0.06 + i * 0.07, 0.22, 0.05); },
+  // 1번꺾는 미사일 등장: 높낮이가 출렁이는 "위잉~위잉~" 사이렌 (빠른 비브라토)
+  appearTurn() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(700, t); o.frequency.linearRampToValueAtTime(1100, t + 0.9);
+    lfo.frequency.value = 9; lg.gain.value = 120; lfo.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+    o.connect(g).connect(this.sfx); o.start(t); lfo.start(t); o.stop(t + 1); lfo.stop(t + 1);
+    this.noiseBurst('bandpass', 400, 2400, 2.5, t, 0.7, 0.14); },
+  // 1번꺾는 미사일이 방향을 꺾는 순간: 채찍처럼 휙 꺾이는 "휘익-틱"
+  swerve() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(2200, t + 0.08); o.frequency.exponentialRampToValueAtTime(500, t + 0.22);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    o.connect(g).connect(this.sfx); o.start(t); o.stop(t + 0.26);
+    this.noiseBurst('highpass', 2500, 6000, 1, t, 0.18, 0.18);
+    this.osc('square', 2600, 2600, t + 0.2, 0.03, 0.05); },
+  // 초고속 미사일 등장 (0.6초 안): "삐빅빅" 아주 빠른 3연속 경보 → 휙 지나가는 도플러 "니야아웅↘" + 바람 소리
+  appearHyper() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    for (let i = 0; i < 3; i++) this.osc('square', 2637, 2637, t + i * 0.045, 0.025, 0.06 * HYPER_VOL);                 // 삐빅빅 (0 ~ 0.12초)
+    const s0 = t + 0.15, s1 = t + 0.55;                                                                      // 니야아웅↘ (0.15 ~ 0.58초)
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sawtooth'; o2.type = 'square';
+    o.frequency.setValueAtTime(3200, s0); o.frequency.exponentialRampToValueAtTime(260, s1);
+    o2.frequency.setValueAtTime(3260, s0); o2.frequency.exponentialRampToValueAtTime(250, s1);
+    g.gain.setValueAtTime(0.0001, s0); g.gain.exponentialRampToValueAtTime(0.07 * HYPER_VOL, s0 + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, s1 + 0.02);
+    o.connect(g); o2.connect(g); g.connect(this.sfx);
+    [o, o2].forEach(x => { x.start(s0); x.stop(s1 + 0.04); });
+    this.noiseBurst('bandpass', 5000, 600, 2.5, s0, 0.38, 0.3 * HYPER_VOL); },                                           //   + 바람 소리
+  // UFO: 출렁이는 테레민 소리
+  ufo() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'sine'; o.frequency.value = 880; l.frequency.value = 7; lg.gain.value = 260; l.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    o.connect(g).connect(this.sfx); o.start(t); l.start(t); o.stop(t + 1.65); l.stop(t + 1.65); },
+  // 보너스 (UFO·황금 미사일·보스): 반짝이는 상승 아르페지오
+  bonus() { if (!this.ac) return; const t = this.ac.currentTime;
+    [1047, 1319, 1568, 2093, 2637].forEach((f, i) => this.osc('triangle', f, f, t + i * 0.06, 0.16, 0.1)); },
+  // 차지샷 발사: 묵직한 저음
+  chargeShot() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.osc('sine', 160, 45, t, 0.35, 0.4); this.noiseBurst('lowpass', 1200, 150, 0.8, t, 0.3, 0.3); },
+  // 활강 미사일 등장: 오르내리며 휘어지는 휘파람
+  appearGlide() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(700, t); o.frequency.exponentialRampToValueAtTime(1300, t + 0.25);
+    o.frequency.exponentialRampToValueAtTime(600, t + 0.55); o.frequency.exponentialRampToValueAtTime(1000, t + 0.8);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+    o.connect(g).connect(this.sfx); o.start(t); o.stop(t + 0.9);
+    this.noiseBurst('bandpass', 900, 2200, 2, t, 0.8, 0.12); },
+  // 기관총 발사: 짧고 건조한 "탁"
+  mgShot() { if (!this.ac) return; const t = this.ac.currentTime;
+    if (t - (this.lastMg || 0) < 0.05) return; this.lastMg = t;
+    this.noiseBurst('bandpass', 2500, 900, 1.5, t, 0.05, 0.22); this.osc('square', 180, 90, t, 0.04, 0.05); },
+  // 기관총 탄 폭발: 작은 "퍽"
+  mgPop() { if (!this.ac) return; const t = this.ac.currentTime;
+    if (t - (this.lastPop || 0) < 0.05) return; this.lastPop = t;
+    this.noiseBurst('lowpass', 1800, 200, 0.8, t, 0.12, 0.18); },
+  // 특수 단계 경보: 오르내리는 사이렌
+  alarm() { if (!this.ac) return; const t = this.ac.currentTime;
+    for (let i = 0; i < 4; i++) { this.osc('sawtooth', 660, 990, t + i * 0.5, 0.25, 0.07); this.osc('sawtooth', 990, 660, t + i * 0.5 + 0.25, 0.25, 0.07); } },
+  // 분열미사일 등장: 두 음이 엇갈리며 오르내리는 "삐용-삐용"
+  appearSplit() { if (!this.ac) return; const t = this.ac.currentTime;
+    for (let i = 0; i < 3; i++) { this.osc('sine', 900, 1400, t + i * 0.16, 0.12, 0.07); this.osc('sine', 1400, 900, t + i * 0.16 + 0.07, 0.12, 0.06); } },
+  // 분열 순간: 유리 깨지듯 "쨍-" + 두 갈래로 갈라지는 "피융 피융"
+  splitCrack() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.noiseBurst('highpass', 6000, 3000, 2, t, 0.2, 0.35);
+    this.osc('triangle', 2400, 2300, t, 0.25, 0.07);
+    this.osc('square', 1600, 500, t + 0.05, 0.2, 0.05); this.osc('square', 1300, 350, t + 0.1, 0.2, 0.05); },
+  // 콤보 단계 상승 (×2, ×3, ×4): 올라가는 짧은 팡파르
+  comboUp(m) { if (!this.ac) return; const t = this.ac.currentTime;
+    [659, 784, 988, 1319].slice(0, m + 1).forEach((f, i) => this.osc('square', f, f, t + i * 0.06, 0.1, 0.06)); },
+  // 아이템 낙하 알림: 반짝 "띠링"
+  itemDrop() { if (!this.ac) return; const t = this.ac.currentTime;
+    this.osc('sine', 1568, 1568, t, 0.12, 0.07); this.osc('sine', 2093, 2093, t + 0.08, 0.18, 0.06); },
+  // 아이템 획득: 종류별 짧은 효과음
+  itemGet(type) { if (!this.ac) return; const t = this.ac.currentTime;
+    if (type === 'mg') { for (let i = 0; i < 6; i++) this.osc('square', 300, 120, t + i * 0.05, 0.03, 0.08); }   // 철컥-드르륵
+    else if (type === 'slow') { this.osc('sine', 900, 180, t, 0.6, 0.12); this.osc('triangle', 600, 120, t, 0.7, 0.08); }   // 느려지는 "우우웅↘"
+    else if (type === 'big' || type === 'spread' || type === 'fw') { this.osc('sawtooth', 200, 900, t, 0.25, 0.08); this.noiseBurst('bandpass', 600, 3000, 1.5, t, 0.3, 0.2); }   // 힘이 차오르는 "슈웅↗"
+    else if (type === 'repair') [523, 784, 1047].forEach((f, i) => this.osc('triangle', f, f, t + i * 0.09, 0.2, 0.12));   // 맑은 "띵동댕"
+    else this.refill(); },
+  // 격추 소리: 종류마다 다르게 (한꺼번에 여러 개 터지면 너무 시끄럽지 않게 간격 조절)
+  kill(kind) { if (!this.ac) return; const t = this.ac.currentTime;
+    if (t - (this.lastKill || 0) < 0.035) return;
+    this.lastKill = t;
+    if (kind === 'normal' || kind === 'warhead') {   // 일반·탄두: "펑!" 하고 터지는 파열음 + 낮은 쿵
+      this.noiseBurst('bandpass', 2200, 300, 1.2, t, 0.35, 0.5);
+      this.osc('sine', 180, 45, t, 0.35, 0.4);
+      this.noiseBurst('highpass', 4000, 2000, 0.6, t + 0.04, 0.25, 0.12);   // 파편 지글거림
+      return;
+    }
+    if (kind === 'fast' || kind === 'hyper') {   // 고속·초고속: 날카롭게 "탕!" 깨지는 고음 + 짧은 폭발
+      this.noiseBurst('highpass', 5000, 1500, 0.8, t, 0.18, 0.4);
+      this.osc('square', 1800, 600, t, 0.12, 0.07);
+      this.explode(false);
+    } else if (kind === 'mirv') {     // 다탄두: 땅이 울리는 묵직한 "쿠웅" + 낮은 울림
+      this.explode(true);
+      this.osc('sine', 60, 28, t, 1.1, 0.55);
+      this.noiseBurst('lowpass', 500, 60, 0.7, t + 0.08, 1.2, 0.35);
+    } else if (kind === 'turn' || kind === 'turn2') {   // 꺾는 미사일: 금속성 "팅~" 울림 + 폭발
+      this.osc('triangle', 1320, 1240, t, 0.5, 0.09);
+      this.osc('triangle', 1987, 1900, t, 0.35, 0.05);
+      this.explode(false);
+    } else if (kind === 'shard') {    // 분열 조각: 짧고 맑은 "틱-펑"
+      this.osc('sine', 2600, 1800, t, 0.12, 0.06);
+      this.noiseBurst('bandpass', 3000, 800, 1.5, t, 0.18, 0.3);
+    } else this.explode(false);
+  },
+  refill() { if (!this.ac) return; const t = this.ac.currentTime;
+    [523, 659, 784, 1047].forEach((f, i) => this.osc('triangle', f, f, t + 0.15 + i * 0.07, 0.15, 0.14)); },
+  levelUp() { if (!this.ac) return; const t = this.ac.currentTime;
+    [523, 659, 784].forEach((f, i) => this.osc('triangle', f, f, t + i * 0.08, 0.18, 0.12)); },
+  gameOver() { if (!this.ac) return; const t = this.ac.currentTime;
+    [392, 330, 262, 196].forEach((f, i) => this.osc('sawtooth', f, f * 0.98, t + i * 0.28, 0.4, 0.12)); },
+  // 배경음: Am - F - C - G 진행의 긴장감 있는 신스 루프
+  startMusic() {
+    if (!this.ac || this.timer) return;
+    this.nextNote = this.ac.currentTime + 0.1; this.step = 0;
+    this.timer = setInterval(() => this.schedule(), 25);
+  },
+  stopMusic() { clearInterval(this.timer); this.timer = null; },
+  schedule() {
+    const BASS = [45, 41, 48, 43];                         // A2 F2 C3 G2 (MIDI)
+    const CHORD = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]];
+    const LEAD = [76, 0, 74, 72, 0, 71, 72, 0, 69, 0, 0, 72, 71, 0, 67, 0];
+    const mf = n => 440 * Math.pow(2, (n - 69) / 12);
+    while (this.nextNote < this.ac.currentTime + 0.12) {
+      const t = this.nextNote, s = this.step % 16, bar = Math.floor(this.step / 16) % 4;
+      const phrase = Math.floor(this.step / 64) % 2;
+      if (s % 4 === 0) {                                          // 킥
+        this.osc('sine', 130, 40, t, 0.18, 0.5, this.music);
+      }
+      if (s % 4 === 2) this.noiseBurst('highpass', 7000, 6000, 0.7, t, 0.05, 0.12, this.music); // 하이햇
+      if (s === 4 || s === 12) this.noiseBurst('bandpass', 1800, 900, 0.8, t, 0.14, 0.18, this.music); // 스네어
+      if (s % 2 === 0) this.osc('triangle', mf(BASS[bar]), mf(BASS[bar]), t, 0.2, 0.32, this.music); // 베이스
+      const ch = CHORD[bar];                                      // 아르페지오
+      const an = ch[s % 3] + (s % 6 >= 3 ? 12 : 0);
+      this.osc('square', mf(an), mf(an), t, 0.09, 0.035, this.music);
+      if (phrase === 1 && LEAD[s]) this.osc('sawtooth', mf(LEAD[s]), mf(LEAD[s]), t, 0.22, 0.04, this.music); // 리드
+      this.nextNote += 60 / this.tempo / 4;
+      this.step++;
+    }
+  }
+};
+
+// ───────────────────────── 게임 상태 ─────────────────────────
+let state = 'menu', buildings, site, enemies, interceptors, blasts, particles, popups;
+let elapsed, score, level, spawnT, waveQueue, shake, reload, last, flash, over;
+let stageShots = 0, stageHits = 0;   // 이번 단계에서 발사한 / 명중한 요격 미사일 수
+let gameShots = 0, gameHits = 0, kills = 0;   // 게임 전체: 발사 / 명중 / 격추한 미사일 수 (게임끝 화면용)
+let interceptR = 20, combo = 0, points = 0;   // 현재 요격 반경 / 연속 명중 / 상점에서 쓸 수 있는 포인트
+let items = [], rings = [], bigT = 0, slowT = 0;   // 떨어지는 아이템 / 폭발 충격파 / 반경 2배·슬로우 남은 시간
+let perks, ufo = null, ufoT = 0;   // 카드 효과 / UFO
+let pendingWaves = [], waveNo = 1, waveTotal = 1, waveBreak = 0;   // 남은 웨이브 / 지금 웨이브 번호
+const presses = new Map();   // 누르고 있는 손가락 (차지샷)
+const maxShots = () => MAX_SHOTS + perks.maxShots;
+const activeShots = () => interceptors.filter(m => !m.auto && !m.mg).length;
+const missilesLeft = () => waveQueue.length + pendingWaves.reduce((a, w) => a + w.length, 0) + enemies.filter(e => e.kind !== 'bomb').length;
+// 위험 미사일: 포대를 노리거나, 건물이 2채 이하로 남았을 때 남은 건물을 노림 (보스는 항상)
+const isDanger = e => e.kind === 'boss' || (e.kind !== 'bomb' && e.target && (e.target.kind === 'site' || (e.target.hp > 0 && buildings.filter(b => b.hp > 0).length <= 2)));
+function addScore(n) { score += n; points += n; }
+const curInterceptR = () => interceptR * (bigT > 0 ? BIG_BLAST_MULT : 1);
+let prevAcc = null;                  // 이전 단계 명중률 (비교용, 새 게임마다 초기화)
+const START_AMMO = 70;             // 1단계 시작 탄약 (이후 단계로 그대로 이어짐)
+let ammo, planes, planeTimers, ammoFlash;
+// 적 항공기 2종: 속도(px/s) / 크기·색 / 격추 점수. 출현 주기·탄약 충전·폭탄 수는 단계별 표(STAGE_TABLE)를 따름
+const BOMBER_SPEED = 130 * 1.2 * 1.25;   // 중형 폭격기 속도 (≈195px/s)
+const PLANE_TYPES = [
+  { id: 'small',  pts: 1, speed: BOMBER_SPEED * 1.2, size: 0.85, body: '#3f4656', label: '#fde047' },   // 소형기: 폭격기보다 20% 빠름
+  { id: 'medium', pts: 2, speed: BOMBER_SPEED,       size: 1.1,  body: '#4b5320', label: '#fdba74', prop: true },   // 프로펠러 중형 폭격기
+];
+// 지금 단계의 항공기 설정: 주기(0이면 안 나옴) / 탄약 충전 / 폭탄 수
+const SMALL_REFILL_MULT = 0.6;   // 소형기 탄약 충전량을 표의 60%로 (5 → 3, 특수 단계 10 → 6)
+function planeCfg(T) {
+  const r = stageRow(level + 1);
+  const c = T.id === 'small' ? COL_SMALL : COL_MED;
+  return { bombs: r[c], refill: T.id === 'small' ? Math.round(r[c + 1] * SMALL_REFILL_MULT) : r[c + 1], every: r[c + 2] };
+}
+// 폭탄: 떨어진 곳(옆 16px 이내 포함)의 건물에 피해, 포대에 떨어지면 1발당 탄약 -5
+const BOMB_AMMO_LOSS = 5;              // 폭탄이 건물·포대를 맞히면 포대 탄약 5%(%) 감소
+const BOMB_GRAVITY = 150, BOMB_DRAG = 0.25, BOMB_SPLASH = 16, SITE_HIT_R = 48;
+// 도시 구성: 빌딩 3채(모양 3가지) + 집 3채(모양 3가지) + 차량 3대(승용차 2, 트럭 1). 단계가 바뀌어도 그대로 유지
+const CITY_PLAN = [['building', 0], ['building', 1], ['building', 2], ['house', 0], ['house', 1], ['house', 2], ['car', 0], ['car', 1], ['truck', 0]];
+const isVehicle = b => b.kind === 'car' || b.kind === 'truck';
+let best = 0;
+try { best = +localStorage.getItem('cityDefenseBest') || 0; } catch (e) {}   // 저장소가 막힌 환경 대비
+
+// 빌딩 3가지: 0 사무용 타워(창문 격자+안테나) / 1 유리 마천루(커튼월+사선 지붕) / 2 벽돌 아파트(발코니+물탱크)
+const BUILDING_STYLES = [
+  { w: [56, 66], h: [110, 135], color: '#3b4a6b', cw: 10, ch: 13, ww: 6, wh: 8, x0: 5, y0: 9 },
+  { w: [46, 54], h: [125, 150], color: '#1f5f6b', cw: 8,  ch: 10, ww: 6, wh: 8, x0: 3, y0: 6 },
+  { w: [62, 72], h: [85, 100],  color: '#7a3b2e', cw: 14, ch: 16, ww: 8, wh: 9, x0: 5, y0: 8 },
+];
+// 집 3가지: 0 박공지붕 주택 / 1 평지붕 2층 현대식 주택 / 2 기와지붕 한옥
+const HOUSE_STYLES = [
+  { w: [32, 38], h: [48, 56], color: '#b9a37e', roof: '#8b2e2e' },
+  { w: [38, 44], h: [42, 50], color: '#d4d8de', roof: '#374151' },
+  { w: [40, 46], h: [40, 46], color: '#efe6d2', roof: '#3a3f4a' },
+];
+const CAR_COLORS = ['#dc2626', '#2563eb'];
+
+// 빌딩 3발에 붕괴 / 집 2발에 붕괴 / 차량은 1발에 파괴. k: 화면이 좁을 때 축소 비율
+function makeStructure(kind, style, k) {
+  const s = { kind, style, x: 0, smokeT: 0, jag: Array.from({ length: 5 }, () => rand(-7, 7)), dir: Math.random() < 0.5 ? 1 : -1 };
+  if (kind === 'car' || kind === 'truck') {
+    const truck = kind === 'truck';
+    s.w = (truck ? 46 : 32) * k; s.h = (truck ? 22 : 14) * k; s.maxHp = 1;
+    s.color = truck ? '#e5e7eb' : CAR_COLORS[style % CAR_COLORS.length];
+    s.jag = s.jag.map(v => v * 0.3);
+  } else if (kind === 'house') {
+    const S = HOUSE_STYLES[style];
+    s.w = rand(S.w[0], S.w[1]) * k; s.h = rand(S.h[0], S.h[1]) * k; s.maxHp = 2;
+    s.color = S.color; s.roof = S.roof;
+  } else {
+    const S = BUILDING_STYLES[style];
+    s.w = rand(S.w[0], S.w[1]) * k; s.h = rand(S.h[0], S.h[1]) * k; s.maxHp = 3;
+    s.color = S.color; s.L = S;
+    const cols = Math.floor((s.w - S.x0 * 2 + (S.cw - S.ww)) / S.cw), rows = Math.floor((s.h - S.y0 - 6) / S.ch);
+    s.win = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) s.win.push({ c, r, on: Math.random() < (style === 1 ? 0.35 : 0.6) });
+    s.wx0 = (s.w - (cols * S.cw - (S.cw - S.ww))) / 2;   // 창문 격자를 가운데 정렬
+  }
+  s.hp = s.maxHp;
+  return s;
+}
+
+// 게임 시작 시 9개(빌딩 3·집 3·차량 3)를 랜덤 순서로 미사일 기지 좌우에 나눠 배치 (단계가 바뀌어도 리셋하지 않음)
+function buildCity() {
+  const clear = portrait ? 42 : 55, margin = 6, minGap = portrait ? 3 : 10;
+  for (let k = 1; k > 0.4; k -= 0.04) {             // 화면이 좁으면 조금씩 줄여서 다 들어가게
+    const items = CITY_PLAN.map(([kind, st]) => makeStructure(kind, st, k));
+    for (let i = items.length - 1; i > 0; i--) { const j = randInt(0, i); [items[i], items[j]] = [items[j], items[i]]; }
+    const sides = [[], []], used = [0, 0];
+    for (const it of items) { const s = used[0] <= used[1] ? 0 : 1; sides[s].push(it); used[s] += it.w; }
+    const spans = [[margin, site.x - clear], [site.x + clear, W - margin]];
+    if (sides.some((g, i) => spans[i][1] - spans[i][0] - used[i] < minGap * (g.length + 1))) continue;
+    sides.forEach((g, i) => {
+      const free = spans[i][1] - spans[i][0] - used[i];
+      // 간격을 랜덤하게 나눔 (각 간격은 최소 minGap)
+      const wts = Array.from({ length: g.length + 1 }, () => rand(0.6, 1.4)), sw = wts.reduce((a, b) => a + b, 0);
+      const extra = free - minGap * (g.length + 1);
+      let x = spans[i][0];
+      g.forEach((it, j) => { x += minGap + extra * wts[j] / sw; it.x = x; x += it.w; });
+    });
+    return items.sort((a, b) => a.x - b.x);
+  }
+  return [];
+}
+
+// 미사일 수: 1~20단계는 표 그대로, 21단계부터는 stageRow()에서 계산
+function waveCounts(stage) {
+  const r = stageRow(stage), o = {};
+  for (const k in COUNT_COL) o[k] = r[COUNT_COL[k]];
+  return o;
+}
+function makeWave(stage) {
+  const c = waveCounts(stage), q = [];
+  for (const k in c) for (let i = 0; i < c[k]; i++) q.push(k);
+  for (let i = q.length - 1; i > 0; i--) { const j = randInt(0, i); [q[i], q[j]] = [q[j], q[i]]; }
+  return q;
+}
+// 출현 간격(초): 단계별 표 값 (실제로는 ±30% 랜덤)
+// 출현 간격: 특수(발칸포) 단계는 최소 1.4초 (빠른 미사일이 몰려와서 너무 어려웠음)
+const SPECIAL_MIN_INTERVAL = 1.4;
+const spawnInterval = () => { const v = stageRow(level + 1)[COL_INTERVAL]; return isSpecial(level + 1) ? Math.max(v, SPECIAL_MIN_INTERVAL) : v; };
+
+function startStage(stage) {
+  level = stage - 1;
+  pickSky();   // 단계마다 배경(밤·대낮·새벽·노을·흐린 낮) 무작위
+  // 3웨이브로 나눔: 30% · 30% · 40% (마지막 웨이브는 몰아침, 특수 단계는 마지막 웨이브에 보스)
+  const q = makeWave(stage), a = Math.round(q.length * WAVE_SPLIT[0]), b = Math.round(q.length * WAVE_SPLIT[1]);
+  const ws = q.length >= 6 ? [q.slice(0, a), q.slice(a, a + b), q.slice(a + b)] : [q];
+  waveQueue = ws.shift(); pendingWaves = ws.filter(w => w.length);
+  waveNo = 1; waveTotal = 1 + pendingWaves.length; waveBreak = 0;
+  stageShots = 0; stageHits = 0;
+  const special = isSpecial(stage);
+  stageMG = special; bossDue = special;   // 특수 단계: 미사일이 모두 끝나면 보스 등장
+  introMax = introT = special ? STAGE_INTRO_SPECIAL : STAGE_INTRO;   // 화면 가운데 'N단계'를 크게 보여주고 1.5초(특수 단계 2.5초) 뒤 시작
+  if (special) { Snd.alarm(); Snd.itemGet('mg'); }
+  spawnT = 0.3;           // 시작 후 첫 미사일까지
+  ufoT = rand(8, 20);
+  // 배경음악: 1~3단계는 기본 템포, 이후 3단계마다 10%씩 빨라짐 (4~6단계 1.1배, 7~9단계 1.21배 …, 너무 빨라지지 않게 200에서 멈춤)
+  Snd.tempo = Math.min(200, MUSIC_BASE_TEMPO * Math.pow(1.1, Math.floor((stage - 1) / 3)));
+  // 처음 등장하는 미사일·폭격 알림 (여러 개면 아래로 줄지어 표시)
+  let n = 0;
+  const first = (col, txt, red) => { if (stage === firstStageWith(col)) popups.push({ x: W / 2, y: 175 + 34 * n++, t: 4.5, txt, big: true, purple: !red, red }); };
+  first(COUNT_COL.hyper, '⚠ 초고속 미사일 등장');
+  first(COUNT_COL.mirv, '⚠ 다탄두 미사일 등장');
+  first(COUNT_COL.turn, '⚠ 1번꺾는 미사일 등장');
+  first(COUNT_COL.split, '⚠ 분열미사일 등장');
+  first(COUNT_COL.turn2, '⚠ 2번꺾는 미사일 등장');
+  first(COUNT_COL.glide, '⚠ 활강 미사일 등장');
+  first(COL_SMALL, '⚠ 소형 폭격기 등장', true);
+  first(COL_MED, '⚠ 중형 폭격기 등장', true);
+}
+
+function reset() {
+  site = { x: W / 2, y: GROUND, angle: -Math.PI / 2, hits: 0, hitFlash: 0, smokeT: 0, warned: false };
+  // 포대도 미사일 표적이 될 수 있음 (지상 물체가 1개만 남았을 때부터). 미사일 5발 맞으면 붕괴 → 게임끝
+  site.tgt = { kind: 'site', x: site.x - 24, w: 48, h: 30, hp: SITE_HP, maxHp: SITE_HP, jag: [0, 0, 0, 0, 0] };
+  buildings = buildCity();
+  enemies = []; interceptors = []; blasts = []; particles = []; popups = [];
+  planes = []; planeTimers = PLANE_TYPES.map(() => null); ammoFlash = 0;
+  ammo = START_AMMO; prevAcc = null; gameShots = 0; gameHits = 0; kills = 0;
+  interceptR = INTERCEPT_R_START; combo = 0; points = 0; items = []; rings = []; bigT = 0; slowT = 0; mgT = 0; spreadLeft = 0; fwLeft = 0;
+  elapsed = 0; score = 0; shake = 0; reload = 0; flash = 0; over = false;
+  perks = { taken: {}, chain: false, maxShots: 0 };
+  ufo = null; presses.clear();
+  // 연습용: 주소 뒤에 ?stage=7 을 붙이면 해당 단계부터 시작
+  startStage(Math.max(1, parseInt(new URLSearchParams(location.search).get('stage')) || 1));
+}
+
+const bTop = b => b.kind === 'site' ? GROUND - b.h : GROUND - b.h * (b.hp / b.maxHp);
+const SITE_HP = 5;
+// 최후 방어 모드: 남은 건물·차량이 1개 이하가 되면 포대에 내구도 5칸이 생김
+const lastStand = () => buildings.filter(b => b.hp > 0).length <= 1;
+// 미사일이 노릴 수 있는 목표: 평소엔 남은 건물·차량
+// 최후 방어 모드에선 원래 건물 자리 전부(무너진 곳 포함) + 포대 → 포대에만 몰리지 않음
+function targets() {
+  if (lastStand() && site.tgt.hp > 0) return [...buildings, site.tgt];
+  return buildings.filter(b => b.hp > 0);
+}
+// 포대 내구도 1칸 감소 (5칸 다 닳으면 붕괴 → 게임끝)
+function damageSite(where) {
+  const s = site.tgt;
+  if (s.hp > 0) s.hp--;
+  site.hits++; site.hitFlash = 0.8; shake = 0.7;
+  popups.push({ x: site.x, y: site.y - 80, t: 1.6, txt: s.hp ? `${where} 포대 내구도 ${s.hp}/${s.maxHp}` : '포대 붕괴!', red: true, big: true });
+  if (s.hp === 0) Snd.collapse(); else Snd.hitBuilding();
+}
+
+function spawnEnemy() {
+  const alive = targets();
+  if (!alive.length || !waveQueue.length) return;
+  const kind = waveQueue.pop();
+  if (kind === 'fast') { Snd.warn(); Snd.incoming(); }   // 고속: 삑삑 + 바람 가르는 "쉬이익"
+  if (kind === 'turn' || kind === 'turn2') Snd.appearTurn();   // 꺾는 미사일: 출렁이는 사이렌
+  if (kind === 'hyper') Snd.appearHyper();               // 초고속: 날카로운 경보 + 찢어지는 바람 소리
+  if (kind === 'mirv') Snd.appearMirv();                 // 다탄두: 묵직한 저음 진동
+  if (kind === 'split') Snd.appearSplit();               // 분열: 두 음이 엇갈리는 "삐용삐용"
+  if (kind === 'glide') Snd.appearGlide();               // 활강: 바람 타고 휘어 내려오는 "휘이~잉"
+  const e = makeEnemy(kind, rand(30, W - 30), -10, alive);
+  if (kind === 'mirv') e.splitY = GROUND * (1 - rand(MIRV_SPLIT_MIN, MIRV_SPLIT_MAX));   // 지상 기준 70% 이상 높이
+  if ((kind === 'normal' || kind === 'fast') && Math.random() < GOLD_CHANCE) e.gold = true;   // 황금 미사일
+  enemies.push(e);
+}
+function nextWave() {
+  waveQueue = pendingWaves.shift(); waveNo++; spawnT = 0.3;
+  const last = waveNo === waveTotal;
+  popups.push({ x: W / 2, y: GROUND * 0.4, t: 1.8, txt: last ? `🔥 마지막 웨이브! (${waveNo}/${waveTotal})` : `웨이브 ${waveNo}/${waveTotal}`, big: true, red: last });
+  Snd.warn();
+}
+// 보스 미사일: 검은 로켓. 좌우로 S자를 그리며 천천히 활공 낙하, 10발 맞아야 폭발
+function spawnBoss() {
+  const alive = targets(); if (!alive.length) return;
+  const x = W / 2 + rand(-W * 0.2, W * 0.2);
+  const e = makeEnemy('boss', x, -30, alive);
+  e.hp = e.maxHp = BOSS_HP;
+  e.boss = { x0: x, tx: e.target.x + e.target.w / 2, y0: -30, amp: Math.min(W * 0.2, 110), ph: rand(0, 6.28), t: 0 };
+  enemies.push(e);
+  popups.push({ x: W / 2, y: GROUND * 0.4 + 34, t: 2.6, txt: `☢ 보스 미사일! 체력 ${e.hp}`, big: true, red: true });
+  Snd.alarm(); Snd.appearMirv();
+}
+// 보스 이동: 아래로 일정하게 내려오면서 좌우로 출렁 (S자), 가운데 선은 목표 쪽으로 서서히
+function moveBoss(e, dt) {
+  const b = e.boss, sp = enemySpeed(e.T);
+  b.t += dt;
+  const ty = e.target.hp > 0 ? bTop(e.target) : GROUND - 4;
+  const ny = e.y + sp * dt, f = clamp((ny - b.y0) / (ty - b.y0), 0, 1);
+  const cx = b.x0 + (b.tx - b.x0) * f, nx = clamp(cx + Math.sin(b.t * 1.4 + b.ph) * b.amp * (1 - f * 0.85), 30, W - 30);
+  e.vx = (nx - e.x) / (dt || 1); e.vy = sp; e.x = nx; e.y = ny;
+}
+function bossHit(e, bl, out) {
+  if (e.dead || bl.hitBoss || Math.hypot(e.x - bl.x, e.y - bl.y) >= bl.r + 16) return;
+  bl.hitBoss = true; e.flash = 0.25;            // 폭발 1개는 보스를 1번만 맞힘
+  e.hp -= bl.shot && bl.shot.auto ? BOSS_MG_DMG : 1;   // 발칸포 탄은 0.5, 요격탄·확산탄·폭죽탄은 1
+  countHit(bl, true);
+  shake = Math.max(shake, 0.35);
+  if (e.hp > 0) {
+    addBlast(e.x, e.y, 30, '255,120,60', true);
+    popups = popups.filter(p => !p.bossHp);
+    popups.push({ x: e.x, y: e.y - 44, t: 1, txt: `보스 ${Math.ceil(e.hp)}/${e.maxHp}`, big: true, red: true, bossHp: true });
+    Snd.explode(true);
+  } else {
+    e.dead = true; kills++;
+    addScore(BOSS_PTS); ammo += BOSS_AMMO; ammoFlash = 1.5; flash = 0.3;
+    killFx(e); addBlast(e.x, e.y, 64, '255,120,60', true);
+    rings.push({ x: e.x, y: e.y, t: 0, life: 0.8, max: 120, color: '255,140,60' });
+    popups.push({ x: e.x, y: e.y - 30, t: 2.4, txt: `보스 격추! +${BOSS_PTS}점 · 탄약 +${BOSS_AMMO} · 자탄 ${BOSS_SUBS}발!`, big: true });
+    // 자탄 7발: 분수처럼 위로 살짝 솟았다가 아래로 넓게 퍼지며 낙하 (떨어질 곳을 화면 안에 고르게 나눠서 벽에 안 부딪침)
+    const g = bombGravity();
+    for (let i = 0; i < BOSS_SUBS; i++) {
+      const k = (i - (BOSS_SUBS - 1) / 2) / ((BOSS_SUBS - 1) / 2);              // -1 … 1
+      const vy = -rand(70, 110) * SK * (1 - 0.35 * Math.abs(k));                 // 가운데 것이 조금 더 높이 솟음
+      const tFall = (-vy + Math.sqrt(vy * vy + 2 * g * Math.max(20, GROUND - e.y))) / g;
+      const landX = clamp(e.x + k * W * 0.45 + rand(-12, 12), 18, W - 18);       // 넓게 퍼짐
+      // 가로 속도는 처음에 아주 빠르고 공기저항으로 줄어듦 → 순식간에 퍼진 뒤 낙하 (떨어지는 자리는 landX 그대로)
+      const vx = (landX - e.x) * SUB_DRAG / (1 - Math.exp(-SUB_DRAG * tFall));
+      out.push({ kind: 'sub', T: ETYPE.sub, x: e.x, y: e.y, vx, vy, trail: [], safeFrom: blastSeq, immune: SUB_IMMUNE });
+    }
+    Snd.collapse(); Snd.bonus(); Snd.scatter(BOSS_SUBS);
+  }
+}
+// 자탄이 땅에 닿음: 그 자리 건물(무너진 곳 포함)이나 포대에 피해
+function subImpact(e) {
+  e.dead = true;
+  const b = buildings.find(o => e.x >= o.x - 4 && e.x <= o.x + o.w + 4 && (o.hp > 0 || lastStand()));
+  if (b) { e.target = b; hitBuilding(e); return; }
+  if (lastStand() && Math.abs(e.x - site.x) < 30) { e.target = site.tgt; hitBuilding(e); return; }
+  addBlast(e.x, GROUND - 6, 26, '255,140,60', true);
+  for (let i = 0; i < 10; i++) particles.push({ x: e.x, y: GROUND - 4, vx: rand(-80, 80), vy: rand(-150, -40), life: 1, max: 1, size: rand(2, 4), color: '110,100,90', grav: true });
+  Snd.explode(false);
+}
+// UFO: 가끔 화면 위쪽을 출렁이며 가로지름. 맞히면 점수 +10 · 탄약 +15 · 아이템
+function spawnUfo() {
+  const left = Math.random() < 0.5;
+  ufo = { x: left ? -40 : W + 40, by: rand(60, 130), vx: (left ? 1 : -1) * 140 * PK, vy: 0, t: 0, y: 0 };
+  ufo.y = ufo.by;
+  Snd.ufo();
+}
+function ufoDown(bl) {
+  const u = ufo; ufo = null; ufoT = rand(UFO_EVERY[0], UFO_EVERY[1]);
+  countHit(bl, false);
+  addScore(UFO_PTS);
+  // 확산탄 5발 / 폭죽탄 5발 / 발칸포 10초 중 무작위 낙하산 (특수 단계는 이미 발칸포라 앞의 둘 중에서)
+  const pool = stageMG ? ['spread', 'fw'] : ['spread', 'fw', 'mg'];
+  const type = pool[randInt(0, pool.length - 1)];
+  items.push({ type, x: clamp(u.x, 30, W - 30), y: Math.max(60, u.y), t: 0, ph: rand(0, 6) }); Snd.itemDrop();
+  addBlast(u.x, u.y, 40, '160,255,200', true);
+  for (let i = 0; i < 24; i++) particles.push({ x: u.x, y: u.y, vx: rand(-160, 160), vy: rand(-120, 80), life: 1.2, max: 1.2, size: rand(1.5, 3), color: i % 2 ? '160,255,200' : '255,255,255', glow: true, grav: true });
+  popups.push({ x: u.x, y: u.y + 30, t: 2, txt: `👾 UFO 격추! +${UFO_PTS}점 · ${ITEM_TYPES[type].icon} ${ITEM_TYPES[type].name} 투하`, big: true });
+  Snd.bonus(); Snd.explode(true);
+}
+// 한 발로 여러 개 격추하면 탄약 환급
+function multiKill(m, x, y) {
+  const n = m.kills || 0, add = MULTI_AMMO(n);
+  if (!add || m.auto || m.volley || m.multiDone) return;
+  m.multiDone = true;
+  ammo += add; ammoFlash = 1.2;
+  popups.push({ x, y: y - 56, t: 1.5, txt: `${n >= 4 ? '멀티킬 ×' + n : n === 3 ? '트리플!' : '더블!'} 탄약 +${add}`, big: true, combo: true });
+  Snd.comboUp(Math.min(3, n - 1)); Snd.refill();
+}
+
+function makeEnemy(kind, x, y, alive, b) {
+  b = b || alive[Math.floor(Math.random() * alive.length)];
+  const tx = b.x + rand(Math.min(6, b.w / 3), b.w - Math.min(6, b.w / 3)), ty = bTop(b);
+  const T = ETYPE[kind], d = Math.hypot(tx - x, ty - y) || 1;
+  const sp = enemySpeed(T);
+  const e = { kind, T, x, y, vx: (tx - x) / d * sp, vy: (ty - y) / d * sp, target: b, trail: [] };
+  if (kind === 'turn') e.turnY = GROUND * (1 - rand(TURN_AT[0], TURN_AT[1]));   // 꺾는 높이
+  if (kind === 'glide') makeGlidePath(e, tx, ty);
+  if (kind === 'turn2') e.turnYs = TURN2_AT.map(([lo, hi]) => GROUND * (1 - rand(lo, hi)));   // 1차·2차 꺾는 높이
+  return e;
+}
+
+// 활강 미사일: 시작점→목표를 잇는 3차 베지어 곡선을 따라 일정한 속도로 내려옴
+//  모양 3가지: S자(양쪽으로 한 번씩 휨) / 좌회전·우회전(한쪽으로 크게 휘며 돌아 들어옴)
+function makeGlidePath(e, tx, ty) {
+  const dx = tx - e.x, dy = ty - e.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+  const shape = ['S', 'L', 'R'][randInt(0, 2)], A = L * (shape === 'S' ? rand(0.3, 0.42) : rand(0.35, 0.5));
+  const side = shape === 'L' ? -1 : 1, k2 = shape === 'S' ? -1 : 1;
+  const cp = (f, off) => ({ x: clamp(e.x + ux * L * f + nx * off, 20, W - 20), y: e.y + uy * L * f + ny * off });
+  const P = [{ x: e.x, y: e.y }, cp(0.3, A * side), cp(0.7, A * side * k2), { x: tx, y: ty }];
+  let len = 0, prev = P[0];
+  for (let i = 1; i <= 24; i++) { const q = bez(P, i / 24); len += Math.hypot(q.x - prev.x, q.y - prev.y); prev = q; }
+  e.path = { P, len, u: 0 }; e.shape = shape;
+  moveGlide(e, 0);
+}
+const bez = (P, u) => { const a = 1 - u; return { x: a*a*a*P[0].x + 3*a*a*u*P[1].x + 3*a*u*u*P[2].x + u*u*u*P[3].x, y: a*a*a*P[0].y + 3*a*a*u*P[1].y + 3*a*u*u*P[2].y + u*u*u*P[3].y }; };
+const bezD = (P, u) => { const a = 1 - u; return { x: 3*a*a*(P[1].x-P[0].x) + 6*a*u*(P[2].x-P[1].x) + 3*u*u*(P[3].x-P[2].x), y: 3*a*a*(P[1].y-P[0].y) + 6*a*u*(P[2].y-P[1].y) + 3*u*u*(P[3].y-P[2].y) }; };
+function moveGlide(e, dt) {
+  const g = e.path, sp = enemySpeed(e.T);
+  const d0 = bezD(g.P, g.u), m0 = Math.hypot(d0.x, d0.y) || 1;
+  g.u = Math.min(1, g.u + sp * dt / m0);                 // 곡선 위에서 일정한 속도로 전진
+  const q = bez(g.P, g.u), d = bezD(g.P, g.u), m = Math.hypot(d.x, d.y) || 1;
+  e.x = q.x; e.y = q.y; e.vx = d.x / m * sp; e.vy = d.y / m * sp;   // 지금 진행 방향 (락온 예측·그리기용)
+  if (g.u >= 1) e.path = null;                           // 곡선 끝: 그 방향 그대로 직진 (목표 건물이 낮아졌을 때)
+}
+// 1번꺾는 미사일: 정해진 높이에서 한 번 방향을 틀어 다른 건물(가능하면 멀리 떨어진 곳)로 돌진
+function turnMissile(e, minAngle = TURN_MIN_ANGLE) {
+  e.turned = true;
+  const others = targets().filter(b => b !== e.target);
+  if (!others.length) return;                       // 남은 건물이 하나뿐이면 그대로 직진
+  // 후보마다 꺾이는 각도를 계산 → TURN_MIN_ANGLE 이상 꺾이는 곳 중 무작위, 없으면 가장 크게 꺾이는 곳
+  const head = Math.atan2(e.vy, e.vx);
+  const cands = others.map(b => {
+    const tx = b.x + rand(Math.min(6, b.w / 3), b.w - Math.min(6, b.w / 3)), ty = bTop(b);
+    let a = Math.abs(Math.atan2(ty - e.y, tx - e.x) - head); if (a > Math.PI) a = 2 * Math.PI - a;
+    return { b, tx, ty, a };
+  });
+  const ok = cands.filter(c => c.a >= minAngle);
+  const { b, tx, ty } = ok.length ? ok[randInt(0, ok.length - 1)] : cands.reduce((m, c) => c.a > m.a ? c : m);
+  const sp = enemySpeed(e.T) * (e.kind === 'turn' ? TURN_BOOST : 1), d = Math.hypot(tx - e.x, ty - e.y) || 1;   // 1번꺾는: 꺾이면 10% 가속
+  e.target = b; e.vx = (tx - e.x) / d * sp; e.vy = (ty - e.y) / d * sp;
+  Snd.swerve();
+  for (let i = 0; i < 8; i++) particles.push({ x: e.x, y: e.y, vx: rand(-50, 50), vy: rand(-50, 50), life: 0.5, max: 0.5, size: rand(1.5, 3), color: '255,200,90' });
+}
+
+// 다탄두 분리: 2~3발로 갈라지고, 빨라진 속도 그대로 지상까지 돌진
+function splitMirv(e, out) {
+  const alive = targets();
+  e.dead = true;
+  if (!alive.length) return;
+  const n = randInt(2, 3);
+  const order = alive.slice().sort(() => Math.random() - 0.5);   // 가능하면 서로 다른 건물로 흩어짐
+  for (let i = 0; i < n; i++) {
+    out.push(makeEnemy('warhead', e.x, e.y, alive, order[i % order.length]));
+  }
+  addBlast(e.x, e.y, 14, '216,140,255', true);   // 분리 섬광 (갈라진 탄두를 터뜨리지 않음)
+  popups.push({ x: e.x, y: e.y - 14, t: 0.9, txt: `분리 ×${n}`, purple: true });
+  Snd.split(); Snd.scatter(n);
+}
+
+// 분열미사일: 처음 맞으면 터지지 않고 2개의 조각으로 쪼개져 각각 다른 목표로 돌진
+// 조각은 쪼개질 때 이미 있던 폭발에는 맞지 않음 (새로 쏜 요격탄으로 다시 맞혀야 함)
+function splitShards(e, out) {
+  const alive = targets();
+  if (!alive.length) return;
+  const order = alive.slice().sort(() => Math.random() - 0.5);
+  for (let i = 0; i < 2; i++) {
+    const s = makeEnemy('shard', e.x + (i ? 5 : -5), e.y, alive, order[i % order.length]);
+    s.vx += (i ? 1 : -1) * 40 * SK;                  // 양옆으로 살짝 벌어지며 출발
+    s.safeFrom = blastSeq;
+    out.push(s);
+  }
+  addBlast(e.x, e.y, 16, '94,234,212', true);
+  for (let i = 0; i < 14; i++) particles.push({ x: e.x, y: e.y, vx: rand(-120, 120), vy: rand(-90, 60), life: 0.6, max: 0.6, size: rand(1.5, 3), color: '153,246,228' });
+  popups.push({ x: e.x, y: e.y - 24, t: 0.9, txt: '분열 ×2', purple: true });
+  Snd.splitCrack();
+}
+
+function fire(px, py, touch, charged) {
+  if (state !== 'play' || reload > 0 || introT > 0) return;
+  if (spreadLeft > 0) return fireSpread(px, py, touch);   // 확산탄이 남아 있으면 확산탄 (탄약 안 씀)
+  const fw = fwLeft > 0;                                   // 폭죽탄이 남아 있으면 폭죽탄 (탄약 안 씀)
+  if (!fw && ammo <= 0) {                                   // 탄약 없음
+    reload = 0.3; ammoFlash = 0.6; Snd.empty();
+    popups.push({ x: site.x, y: site.y - 60, t: 0.8, txt: '탄약 없음!', red: true });
+    return;
+  }
+  if (activeShots() >= maxShots()) {                 // 공중에 요격탄이 가득: 하나가 터질 때까지 못 쏨
+    reload = 0.08; Snd.empty();
+    if (!popups.some(p => p.full)) popups.push({ x: site.x, y: site.y - 60, t: 0.6, txt: `장전 중… (최대 ${maxShots()}발)`, red: true, full: true });
+    return;
+  }
+  if (fw || (charged && ammo < CHARGE_COST)) charged = false;
+  if (py > GROUND - 30) py = GROUND - 30;
+  // 클릭 지점 근처 미사일·항공기·UFO가 있으면 락온 → 예측 지점으로 직선 발사
+  let tgt = null, bd = touch ? 80 : 55;   // 손가락 터치는 조금 더 넓게 락온
+  for (const e of enemies) { const d = Math.hypot(e.x - px, e.y - py); if (d < bd) { bd = d; tgt = e; } }
+  for (const p of planes) { const d = Math.hypot(p.x - px, p.y - py); if (d < bd + 10) { bd = d; tgt = p; } }
+  if (ufo) { const d = Math.hypot(ufo.x - px, ufo.y - py); if (d < bd + 10) { bd = d; tgt = ufo; } }
+  const src = site;
+  if (fw) fwLeft--; else ammo -= charged ? CHARGE_COST : 1;
+  stageShots++; gameShots++;
+  const m = launch(src, tgt, px, py);
+  m.charged = !!charged; m.fw = fw;
+  if (fw && fwLeft === 0) popups.push({ x: site.x, y: site.y - 90, t: 1.4, txt: '🎆 폭죽탄 다 씀', red: true });
+  reload = 0.18;
+  for (let i = 0; i < 8; i++) particles.push({ x: m.x, y: m.y, vx: rand(-60, 60), vy: rand(-20, 40), life: 0.5, max: 0.5, size: rand(3, 6), color: '200,200,210' });
+  Snd.launch(); if (charged) Snd.chargeShot();
+}
+// 기관총 탄이 닿은 것이 있는지 (미사일·폭탄·보스·항공기·UFO)
+//  탄이 빨라서 한 프레임에 30px 가까이 움직이므로, 이번 프레임에 지나온 선분 전체로 판정. 닿으면 그 지점으로 탄을 옮김
+function mgHit(m, dt) {
+  const x0 = m.x - m.vx * dt, y0 = m.y - m.vy * dt, dx = m.x - x0, dy = m.y - y0, L2 = dx * dx + dy * dy || 1;
+  let best = 2, hx = 0, hy = 0;
+  const test = (tx, ty, r) => {
+    const u = Math.max(0, Math.min(1, ((tx - x0) * dx + (ty - y0) * dy) / L2)), cx = x0 + dx * u, cy = y0 + dy * u;
+    if (Math.hypot(tx - cx, ty - cy) < r && u < best) { best = u; hx = cx; hy = cy; }
+  };
+  for (const e of enemies) if (!e.dead && !(e.immune > 0)) test(e.x, e.y, e.kind === 'boss' ? 18 : 9);   // 퍼지는 중인 자탄은 통과
+  for (const p of planes) if (!p.dead) test(p.x, p.y, 18 * p.T.size);
+  if (ufo) test(ufo.x, ufo.y, 20);
+  if (best > 1) return false;
+  m.x = hx; m.y = hy; return true;
+}
+// 발칸포 한 발: 손가락 위치로 살짝 흩어지며 빠르게 (명중률·콤보에는 안 셈)
+function mgShot(px, py) {
+  const m = launch(site, null, px + rand(-MG_SPREAD, MG_SPREAD), py + rand(-MG_SPREAD, MG_SPREAD), MG_SPEED);
+  m.mg = true; m.auto = true; m.r = MG_R; m.color = '255,220,120';
+  // 유도: 손가락 근처(MG_HOME_R 이내) 미사일·폭탄이 있으면 그쪽으로 조금씩 휘어 날아감
+  let bd = MG_HOME_R;
+  // 보스는 유도 안 함 (S자 기동을 직접 따라가야 함)
+  for (const e of enemies) { if (e.dead || e.immune > 0 || e.kind === 'boss') continue; const dd = Math.hypot(e.x - px, e.y - py); if (dd < bd) { bd = dd; m.hm = e; } }
+  particles.push({ x: m.x, y: m.y, vx: rand(-30, 30), vy: rand(-40, 0), life: 0.15, max: 0.15, size: rand(3, 5), color: '255,220,120', glow: true });
+  Snd.mgShot();
+}
+// 확산탄 1번: 5발이 5도 범위로 부채꼴로 퍼져 날아감. 탄마다 요격범위 20, 안 맞으면 계속 날아가 뒤의 물체도 격추
+//  5발이 한 번의 발사로 묶여서 명중률·콤보는 1번으로 셈 (1발이라도 미사일을 맞히면 콤보 +1)
+function fireSpread(px, py, touch) {
+  let tgt = null, bd = touch ? 80 : 55;
+  for (const e of enemies) { const d = Math.hypot(e.x - px, e.y - py); if (d < bd) { bd = d; tgt = e; } }
+  const center = launch(site, tgt, px, py, SPREAD_SPEED);
+  interceptors.pop();
+  const vol = { volley: true };   // 5발 공동의 명중 기록
+  const a0 = Math.atan2(center.vy, center.vx), sp = Math.hypot(center.vx, center.vy);
+  for (let i = 0; i < SPREAD_N; i++) {
+    const a = a0 + (i - (SPREAD_N - 1) / 2) * (SPREAD_DEG / (SPREAD_N - 1)) * Math.PI / 180;
+    interceptors.push({ x: center.x, y: center.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, trail: [], mg: true, pellet: true, r: SPREAD_R, color: '255,170,60', vol });
+  }
+  spreadLeft--; stageShots++; gameShots++; reload = 0.18;
+  for (let i = 0; i < 10; i++) particles.push({ x: center.x, y: center.y, vx: rand(-60, 60), vy: rand(-20, 40), life: 0.5, max: 0.5, size: rand(3, 6), color: '255,190,120' });
+  Snd.launch(); Snd.chargeShot();
+  if (spreadLeft === 0) popups.push({ x: site.x, y: site.y - 90, t: 1.4, txt: '🎆 확산탄 다 씀', red: true });
+}
+// 요격탄 발사: src(포대·보조 포대·드론)에서 목표 예측 지점으로
+function launch(src, tgt, px, py, spMul = 1) {
+  const sx = src.x, sy = src.y - (src.oy ?? 34), SPD = interceptSpeed() * spMul;
+  let ax = px, ay = py;
+  if (tgt) {
+    let t = Math.hypot(tgt.x - sx, tgt.y - sy) / SPD;
+    const g = tgt.kind === 'bomb' ? bombGravity() : 0;   // 폭탄은 낙하 가속까지 예측
+    for (let i = 0; i < 5; i++) { ax = tgt.x + tgt.vx * (g ? (1 - Math.exp(-BOMB_DRAG * t)) / BOMB_DRAG : t); ay = tgt.y + (tgt.vy || 0) * t + 0.5 * g * t * t; t = Math.hypot(ax - sx, ay - sy) / SPD; }
+  }
+  ay = Math.min(ay, GROUND - 30);
+  const d = Math.hypot(ax - sx, ay - sy) || 1;
+  src.angle = Math.atan2(ay - sy, ax - sx);
+  const m = { x: sx, y: sy, tx: ax, ty: ay, vx: (ax - sx) / d * SPD, vy: (ay - sy) / d * SPD, trail: [] };
+  interceptors.push(m);
+  return m;
+}
+
+function spawnPlane(T, c) {
+  c = c || planeCfg(T);
+  const fromLeft = Math.random() < 0.5;
+  const sp = T.speed * GAME_SPEED * PK * rand(0.9, 1.1);
+  const y = rand(70, 210);
+  const p = { T, refill: c.refill, x: fromLeft ? -60 : W + 60, y, vx: fromLeft ? sp : -sp, vy: 0, phase: rand(0, 600) };
+  if (c.bombs > 0) {   // 화면 중앙에 오기 전(들어온 쪽 8~45% 구간)에 차례로 투하
+    p.drops = [];
+    let f = rand(0.08, 0.14);
+    for (let i = 0; i < c.bombs; i++) { p.drops.push(fromLeft ? W * f : W * (1 - f)); f += rand(0.09, 0.12) * Math.min(1, 3 / c.bombs); }   // 폭탄이 많으면 간격을 좁혀 중앙 전에 다 떨굼
+  }
+  planes.push(p);
+  const passTime = (W + 120) / sp;   // 화면을 가로지르는 시간 동안 엔진음
+  if (T.prop) Snd.propPlane(passTime); else Snd.plane();
+}
+
+// 폭탄은 항공기의 앞으로 나가는 속도를 그대로 갖고 떨어져 포물선을 그림
+function dropBomb(p) {
+  enemies.push({ kind: 'bomb', T: ETYPE.bomb, plane: p, x: p.x, y: p.y + 10 * p.T.size, vx: p.vx, vy: 10 * SK, trail: [], wob: rand(0, 6) });
+  Snd.bombDrop();
+}
+
+// 폭탄 폭발: 맞은 건물(또는 바로 옆 건물)에 피해. 건물이나 포대를 맞히면 포대 탄약 5% 감소
+function bombImpact(e, b) {
+  let hurt = false;
+  e.dead = true;
+  if (!b) b = buildings.find(o => o.hp > 0 && e.x >= o.x - BOMB_SPLASH && e.x <= o.x + o.w + BOMB_SPLASH);
+  if (b) { e.target = b; hitBuilding(e); hurt = true; }
+  else {
+    e.y = GROUND - 6;
+    addBlast(e.x, e.y, 30, '255,140,60', true);
+    for (let i = 0; i < 12; i++) particles.push({ x: e.x, y: GROUND - 4, vx: rand(-90, 90), vy: rand(-170, -50), life: 1.2, max: 1.2, size: rand(2, 4), color: '110,100,90', grav: true });
+  }
+  if (Math.abs(e.x - site.x) < SITE_HIT_R) {                       // 포대 직격
+    site.hits++; site.hitFlash = 0.6;
+    shake = 0.6; flash = 0.3;
+    Snd.hitBuilding();
+    hurt = true;
+  } else if (!b) Snd.explode(false);
+  if (hurt) {
+    // 폭탄 1발당 탄약 5%씩: 같은 폭격기의 폭탄이 2발 맞으면 -10%, 3발 -15% … (첫 피격 때 탄약 기준, 최소 1발)
+    const pl = e.plane || {};
+    if (pl.hitBase === undefined) { pl.hitBase = ammo; pl.hitN = 0; }
+    pl.hitN++;
+    if (ammo > 0) ammo = Math.max(0, ammo - Math.max(1, Math.round(pl.hitBase * BOMB_AMMO_LOSS / 100)));
+    ammoFlash = 0.8;
+    popups = popups.filter(p => !p.bombLoss);                       // 직전 알림은 누적 수치로 교체
+    popups.push({ x: site.x, y: site.y - 70, t: 1.8, txt: `피격 탄약 -${pl.hitN * BOMB_AMMO_LOSS}%감소`, red: true, big: true, fade: true, bombLoss: true });
+  }
+}
+
+function addBlast(x, y, r, color, harmless) {
+  const bl = { id: ++blastSeq, x, y, r: 0, maxR: r, t: 0, color, harmless };   // harmless: 보이기만 하고 미사일은 안 터뜨림
+  blasts.push(bl);
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * 6.28, s = rand(40, 160);
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.4, 0.9), max: 0.9, size: rand(1.5, 3.5), color: color || '255,190,80', glow: true });
+  }
+  return bl;
+}
+// 요격 미사일 1발이 무언가를 맞히면 명중 1회 (한 발로 여러 개를 터뜨려도 1회)
+// 명중 집계: 명중률은 무엇이든 맞히면 1발 명중. 콤보는 요격탄이 '미사일'을 맞혔을 때만 (폭탄·비행기는 콤보 아님)
+function countHit(bl, isMissile) {
+  if (!bl.shot || bl.shot.auto) return;   // 드론 자동 요격은 명중률·콤보에 안 셈
+  if (!bl.shot.hit) { bl.shot.hit = true; stageHits++; gameHits++; }
+  if (isMissile && !bl.shot.comboHit) {
+    bl.shot.comboHit = true;
+    combo++;                                                        // 연속으로 미사일 명중
+    if (combo >= 2) popups.push({ x: bl.x, y: bl.y - 34, t: 0.9, txt: `${combo} COMBO${comboMult(combo) > 1 ? ' ×' + comboMult(combo) : ''}`, combo: true });
+    if (combo === COMBO_BONUS_AT && COMBO_AMMO > 0) {                // 3콤보 탄약 보너스 (지금은 0 = 없음)
+      ammo += COMBO_AMMO; ammoFlash = 1.2;
+      popups.push({ x: bl.x, y: bl.y - 60, t: 1.2, txt: `${combo}콤보 탄약 +${COMBO_AMMO}발`, big: true });
+      Snd.comboUp(1); Snd.refill();
+    }
+    if (combo === COMBO_ITEM_AT) {                                   // 5콤보: 탄약 +5발
+      ammo += COMBO_AMMO5; ammoFlash = 1.2;
+      popups.push({ x: bl.x, y: bl.y - 60, t: 1.2, txt: `${combo}콤보 탄약 +${COMBO_AMMO5}발`, big: true });
+      Snd.comboUp(2); Snd.refill();
+    }
+    if (combo === COMBO_MG_AT && !stageMG) {                         // 7콤보: 포대가 12초간 발칸포
+      mgT = MG_TIME; mgCD = 0;
+      popups.push({ x: W / 2, y: 150, t: 1.8, txt: `${combo}콤보 🔫 발칸포 ${MG_TIME}초! 꾹 누르세요`, big: true });
+      Snd.comboUp(3); Snd.itemGet('mg');
+    }
+  }
+}
+
+// 요격 폭발 효과: 하얀 섬광 + 퍼지는 충격파 고리 + 튀는 불꽃 파편 + 연기
+function killFx(e) {
+  const big = e.kind === 'mirv', col = e.T.trail || '255,190,120';
+  rings.push({ x: e.x, y: e.y, t: 0, life: 0.45, max: big ? 60 : 42, color: col });
+  for (let i = 0; i < (big ? 22 : 14); i++) {
+    const a = Math.random() * 6.28, s = rand(80, big ? 260 : 200);
+    particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: rand(0.5, 1), max: 1, size: rand(1.2, 2.6), color: i % 3 ? '255,220,140' : col, glow: true, grav: true });
+  }
+  for (let i = 0; i < 4; i++) particles.push({ x: e.x + rand(-6, 6), y: e.y + rand(-6, 6), vx: rand(-15, 15), vy: rand(-25, -5), life: 1.4, max: 1.4, size: rand(5, 9), color: '90,90,100', smoke: true });
+  shake = Math.max(shake, big ? 0.25 : 0.12);
+}
+
+// 아이템 낙하 (5콤보): 탄약 +5 / 확산탄 5발 / 폭죽탄 5발 중 무작위
+function spawnItem(x, y) {
+  const pool = COMBO_ITEMS;
+  items.push({ type: pool[randInt(0, pool.length - 1)], x: clamp(x, 30, W - 30), y: Math.max(60, y), t: 0, ph: rand(0, 6) });
+  Snd.itemDrop();
+}
+// 7콤보: 부서졌지만 아직 서 있는 건물·집 중 가장 많이 부서진 1채를 내구도 1칸 회복
+function repairStep() {
+  const b = buildings.filter(o => o.hp > 0 && o.hp < o.maxHp).sort((a, c) => a.hp / a.maxHp - c.hp / c.maxHp)[0];
+  if (!b) return null;
+  b.hp++;
+  for (let i = 0; i < 12; i++) particles.push({ x: b.x + rand(0, b.w), y: GROUND - rand(0, b.h), vx: rand(-20, 20), vy: rand(-60, -20), life: 0.9, max: 0.9, size: rand(1.5, 3), color: '134,239,172', glow: true });
+  return b;
+}
+// 가장 많이 부서진 건물·차량 1개를 완전히 복구 (무너진 것도 다시 세움)
+function repairOne() {
+  const dmg = buildings.filter(b => b.hp < b.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  if (!dmg) return null;
+  dmg.hp = dmg.maxHp;
+  if (buildings.filter(b => b.hp > 0).length > 1) site.warned = false;   // 다시 2개 이상이면 포대는 표적에서 빠짐
+  for (let i = 0; i < 14; i++) particles.push({ x: dmg.x + rand(0, dmg.w), y: GROUND - rand(0, dmg.h), vx: rand(-20, 20), vy: rand(-60, -20), life: 0.9, max: 0.9, size: rand(1.5, 3), color: '134,239,172', glow: true });
+  return dmg;
+}
+// 아이템 터치: 손가락·클릭 위치 근처의 아이템을 획득 (그 터치는 발사하지 않음)
+function tryCollectItem(px, py, touch) {
+  const it = items.find(o => Math.hypot(o.x - px, o.y - py) < (touch ? 38 : 28));
+  if (!it) return false;
+  it.dead = true; items = items.filter(o => !o.dead);
+  let txt = ITEM_TYPES[it.type].name;
+  if (it.type === 'ammo') { ammo += ITEM_AMMO; ammoFlash = 1.2; }
+  else if (it.type === 'spread') spreadLeft += SPREAD_SHOTS;
+  else if (it.type === 'fw') fwLeft += FW_SHOTS;
+  else if (it.type === 'mg') { mgT = stageMG ? 0 : Math.max(mgT, 0) + UFO_MG_TIME; mgCD = 0; }   // 발칸포 12초 (쓰던 중이면 더해짐)
+  else if (it.type === 'repair') { const b = repairOne(); if (!b) { ammo += ITEM_AMMO; txt = `탄약 +${ITEM_AMMO}`; } else txt = '수리 완료!'; }
+  popups.push({ x: it.x, y: it.y - 24, t: 1.4, txt: ITEM_TYPES[it.type].icon + ' ' + txt, big: true });
+  for (let i = 0; i < 12; i++) particles.push({ x: it.x, y: it.y, vx: rand(-90, 90), vy: rand(-90, 60), life: 0.6, max: 0.6, size: rand(1.5, 3), color: '255,255,200', glow: true });
+  Snd.itemGet(it.type);
+  return true;
+}
+
+// 단계 클리어: 게임을 멈추고 결과 카드 표시 → 확인을 누르면 다음 단계
+function stageClear() {
+  state = 'clear';
+  Snd.levelUp();
+  const acc = stageShots ? Math.round(stageHits / stageShots * 100) : 0;
+  $('clearTitle').textContent = `${level + 1}단계 클리어!`;
+  $('stShots').textContent = stageShots;
+  $('stHits').textContent = stageHits;
+  $('stAcc').textContent = stageMG ? '–' : acc;   // 기관총 단계는 명중률을 세지 않음
+  // 이전 단계 명중률과 비교: 오르면 빨강 ▲, 내리면 파랑 ▼ (%p 차이)
+  const dEl = $('stDelta');
+  if (prevAcc === null || stageMG) { dEl.className = 'delta same'; dEl.textContent = stageMG ? '🔫 발칸포 단계' : ''; }
+  else {
+    const d = acc - prevAcc;
+    dEl.className = 'delta ' + (d > 0 ? 'up' : d < 0 ? 'down' : 'same');
+    dEl.textContent = d > 0 ? `▲ ${d}%` : d < 0 ? `▼ ${-d}%` : '– 0%';
+    dEl.title = `이전 단계 ${prevAcc}%`;
+  }
+  if (!stageMG) prevAcc = acc;
+  $('stAmmo').textContent = ammo;
+  $('startCard').classList.add('hidden'); $('overCard').classList.add('hidden');
+  $('clearCard').classList.remove('hidden'); $('overlay').classList.remove('hidden');
+}
+function nextStage() {
+  if (state !== 'clear' && state !== 'shop') return;
+  $('clearCard').classList.add('hidden'); $('shopCard').classList.add('hidden'); $('overlay').classList.add('hidden');
+  state = 'play';
+  combo = 0; items = []; bigT = 0; slowT = 0; mgT = 0;   // 콤보·아이템 효과는 단계마다 새로 (남은 확산탄은 다음 단계로 이어짐)
+  startStage(level + 2);   // 건물·탄약은 그대로, 미사일만 새로
+}
+// 결과 카드에서 확인: 매 단계 끝마다 보급 3가지 중 1가지 선택
+function afterClear() {
+  if (state !== 'clear') return;
+  openShop();
+}
+// ── 단계 끝 보급: 건물 회복 2칸 / 실탄 +30 / 요격범위 +2 중 하나 ──
+const REPAIR_UNITS = 2, SUPPLY_AMMO = 30, BLINK_TIME = 0.6;   // 0.15초 켜짐·꺼짐 ×2
+const CARDS = [
+  { id: 'repair', icon: '🔧', name: `건물 회복 ${REPAIR_UNITS}칸`, cond: () => buildings.some(b => b.hp < b.maxHp), desc: () => buildings.some(b => b.hp < b.maxHp) ? '가장 많이 부서진 곳부터 1칸씩 (무너진 곳도 다시 세움)' : '부서진 건물이 없어요', apply() { repairUnits(REPAIR_UNITS); } },
+  { id: 'ammo', icon: '📦', name: `실탄 보충 +${SUPPLY_AMMO}`, desc: () => `탄약 ${ammo} → ${ammo + SUPPLY_AMMO}발`, apply() { ammo += SUPPLY_AMMO; } },
+  { id: 'radius', icon: '💥', name: `요격범위 +${INTERCEPT_R_UP}`, desc: () => `반경 ${interceptR} → ${interceptR + INTERCEPT_R_UP}`, apply() { interceptR += INTERCEPT_R_UP; } },
+];
+// 건물 회복: n칸을 가장 많이 부서진 곳부터 1칸씩 (무너진 건물·차량도 다시 세움)
+function repairUnits(n) {
+  for (let k = 0; k < n; k++) {
+    const b = buildings.filter(o => o.hp < o.maxHp).sort((a, c) => a.hp / a.maxHp - c.hp / c.maxHp)[0];
+    if (!b) break;
+    b.hp++; b.blinkT = BLINK_TIME;                   // 회복된 건물은 다음 단계 시작 때 2번 빠르게 깜박임
+    for (let i = 0; i < 12; i++) particles.push({ x: b.x + rand(0, b.w), y: GROUND - rand(0, b.h), vx: rand(-20, 20), vy: rand(-60, -20), life: 0.9, max: 0.9, size: rand(1.5, 3), color: '134,239,172', glow: true });
+  }
+  if (!lastStand()) site.warned = false;   // 다시 2개 이상이면 최후 방어 해제
+}
+function openShop() {
+  state = 'shop';
+  const list = $('cardList'); list.innerHTML = '';
+  for (const c of CARDS) {
+    const b = document.createElement('button'); b.className = 'opt';
+    b.innerHTML = `${c.icon} ${c.name}<small>${c.desc()}</small>`;
+    if (c.cond && !c.cond()) { b.disabled = true; b.style.opacity = 0.45; }
+    b.onclick = () => pickCard(c);
+    list.appendChild(b);
+  }
+  $('ownedCards').textContent = `지금 요격범위 ${interceptR} · 탄약 ${ammo}발`;
+  $('clearCard').classList.add('hidden'); $('shopCard').classList.remove('hidden'); $('overlay').classList.remove('hidden');
+}
+function pickCard(c) {
+  if (state !== 'shop') return;
+  perks.taken[c.id] = (perks.taken[c.id] || 0) + 1;
+  c.apply(); Snd.itemGet('big');
+  nextStage();
+}
+
+function hitBuilding(e) {
+  const b = e.target;
+  addBlast(e.x, e.y, 30, '255,120,60');
+  for (let i = 0; i < 14; i++) particles.push({ x: e.x, y: e.y, vx: rand(-90, 90), vy: rand(-160, -40), life: 1.4, max: 1.4, size: rand(2, 5), color: '120,120,130', grav: true });
+  shake = 0.5; flash = 0.25;
+  if (b.kind === 'site') {                                          // 포대 직격: 내구도 1칸
+    damageSite('포대 피격!');
+  } else if (b.hp > 0) {                                            // 살아있는 건물: 평소처럼 건물 피해
+    b.hp--;
+    popups.push({ x: b.x + b.w / 2, y: bTop(b) - 20, t: 1.2, txt: b.hp ? `-${Math.round(100 / b.maxHp)}%` : isVehicle(b) ? '파괴!' : '붕괴!', red: true });
+    if (b.hp === 0) Snd.collapse(); else Snd.hitBuilding();
+  } else if (lastStand()) {                                         // 최후 방어 모드: 무너진 건물 자리에 떨어져도 포대 내구도 1칸
+    damageSite('폐허 피격!');
+  } else Snd.explode(false);
+  // 남은 건물·차량이 1개 이하가 되면: 포대 내구도 5칸 시작
+  if (!site.warned && lastStand()) {
+    site.warned = true;
+    popups.push({ x: W / 2, y: 175, t: 3.2, txt: '⚠ 최후 방어! 포대 내구도 5칸 — 어디에 맞아도 1칸씩 줄어요', big: true, red: true });
+    Snd.warn();
+  }
+  // 해당 건물을 노리던 다른 미사일의 목표 높이 갱신
+  for (const o of enemies) if (o.target === b && o !== e) {
+    const ty = b.hp > 0 ? bTop(b) : GROUND - 4;
+    const ox = o.x, oy = o.y;
+    const tx = ox + o.vx / o.vy * (ty - oy);
+    const sp = Math.hypot(o.vx, o.vy), d = Math.hypot(tx - ox, ty - oy) || 1;   // 지금 속도 그대로 (꺾여서 빨라진 속도 유지)
+    o.vx = (tx - ox) / d * sp; o.vy = (ty - oy) / d * sp;
+  }
+  // 게임끝: 포대가 붕괴하면 (건물이 모두 무너져도 포대가 버티면 계속)
+  if (!over && site.tgt.hp === 0) { over = true; setTimeout(gameOver, 1200); }
+}
+
+function update(dt) {
+  if (introT > 0) { introT -= dt; return; }   // 단계 시작 표시 중: 아직 아무것도 움직이지 않음
+  elapsed += dt;
+  reload -= dt;
+  if (!over) {
+    spawnT -= dt;
+    if (spawnT <= 0 && waveQueue.length) { spawnEnemy(); spawnT = spawnInterval() * rand(0.7, 1.3) * (waveNo === waveTotal && waveTotal > 1 ? LAST_WAVE_FAST : 1); }
+    // 웨이브 사이: 이번 웨이브 미사일이 모두 사라지면 2.5초 쉬고 다음 웨이브
+    if (!waveQueue.length && pendingWaves.length && !enemies.some(e => e.kind !== 'bomb')) {
+      if (!waveBreak) {
+        waveBreak = WAVE_BREAK;
+        popups.push({ x: W / 2, y: GROUND * 0.4, t: WAVE_BREAK, txt: `웨이브 ${waveNo} 막아냄! 잠깐 숨 돌리세요`, big: true });
+      } else if ((waveBreak -= dt) <= 0) { waveBreak = 0; nextWave(); }
+    }    // 특수 단계: 미사일이 모두 끝나면 보스 등장
+    if (bossDue && !waveQueue.length && !pendingWaves.length && !enemies.some(e => e.kind !== 'bomb')) { bossDue = false; spawnBoss(); }
+    // 미사일·폭탄·요격탄·폭발이 모두 끝나면 단계 클리어 → 결과 카드
+    // (발칸포 탄·확산탄·폭죽 자탄은 맞힐 게 없으면 상관없음 → 계속 쏘고 있어도 단계가 끝남)
+    if (!bossDue && !waveQueue.length && !pendingWaves.length && !enemies.length && !interceptors.some(m => !m.mg) && !blasts.some(b => b.t < BLAST_HIT) && site.tgt.hp > 0) {
+      stageClear(); return;
+    }
+  }
+
+  // 실탄 부족 경고: 30발 이하로 떨어지는 순간 한 번 (다시 30발 넘게 채워지면 다음에 또 알림)
+  if (ammo > LOW_AMMO) lowAmmoWarned = false;
+  else if (!lowAmmoWarned && ammo > 0) {
+    lowAmmoWarned = true; ammoFlash = 1.2;
+    popups.push({ x: W / 2, y: GROUND - 120, t: 2.2, txt: `⚠ 실탄 부족! (${ammo}발 남음)`, big: true, red: true });
+    Snd.warn();
+  }
+  // 아이템 효과 시간
+  if (bigT > 0) bigT -= dt;
+  if (mgT > 0 && !(waveBreak > 0) && (mgT -= dt) <= 0) {   // 웨이브 사이 쉬는 동안은 발칸포 시간이 줄지 않음                 // 발칸포 12초 끝 → 원래 포대로
+    mgT = 0;
+    if (!stageMG) { popups.push({ x: site.x, y: site.y - 90, t: 1.8, txt: '🔫 발칸포 끝 — 포대로 복귀', big: true, red: true }); Snd.empty(); }
+  }
+  if (mgOn()) {                                      // 발칸포·기관총: 누르고 있는 손가락마다 연사
+    mgCD -= dt;
+    if (presses.size) while (mgCD <= 0 && mgOn()) { for (const pr of presses.values()) if (mgOn()) mgShot(pr.x, pr.y); mgCD += MG_RATE; }
+    else mgCD = Math.max(mgCD, 0);
+  }
+  if (slowT > 0) slowT -= dt;
+  const pdt = dt;                                    // 요격탄·아이템은 그대로
+  dt = slowT > 0 ? dt * SLOW_FACTOR : dt;            // 감속: 미사일·폭탄 (비행기는 아래에서 따로)
+
+  const born = [];
+  for (const e of enemies) {
+    if (e.kind === 'bomb') {                         // 폭탄: 앞으로 날아가며 중력으로 휘어지는 포물선 낙하
+      e.vx *= 1 - BOMB_DRAG * dt; e.x += e.vx * dt;
+      e.vy += bombGravity() * dt; e.y += e.vy * dt;
+      if (e.x < -30 || e.x > W + 30) { e.dead = true; continue; }   // 화면 밖에 떨어짐
+      const hitB = buildings.find(b => b.hp > 0 && e.x >= b.x && e.x <= b.x + b.w && e.y >= bTop(b));
+      if (hitB || e.y >= GROUND - 6) bombImpact(e, hitB);
+      continue;
+    }
+    if (e.kind === 'sub') {                          // 보스 자탄: 사방으로 튀었다가 중력으로 낙하
+      if (e.immune > 0) e.immune -= dt;
+      e.vx *= Math.exp(-SUB_DRAG * dt);
+      e.vy += bombGravity() * dt; e.x += e.vx * dt; e.y += e.vy * dt;
+      e.trail.push(e.x, e.y); if (e.trail.length > 60) e.trail.splice(0, 2);
+      const hitB = buildings.find(b => b.hp > 0 && e.x >= b.x && e.x <= b.x + b.w && e.y >= bTop(b));
+      if (hitB || e.y >= GROUND - 4) subImpact(e);
+      continue;
+    }
+    if (e.boss) moveBoss(e, dt); else if (e.path) moveGlide(e, dt); else { e.x += e.vx * dt; e.y += e.vy * dt; }
+    if (e.kind === 'turn' && !e.turned && e.y >= e.turnY) turnMissile(e);
+    if (e.kind === 'turn2' && e.turnYs.length && e.y >= e.turnYs[0]) { e.turnYs.shift(); turnMissile(e, TURN2_MIN_ANGLE); }
+    e.trail.push(e.x, e.y); if (e.trail.length > 120) e.trail.splice(0, 2);
+    if (e.kind === 'mirv' && e.y >= e.splitY) { splitMirv(e, born); continue; }
+    const ty = e.target.hp > 0 ? bTop(e.target) : GROUND - 4;
+    if (e.y >= ty) { e.dead = true; hitBuilding(e); if (e.kind === 'boss') hitBuilding(e); }   // 보스는 2칸 피해
+  }
+  enemies.push(...born);
+  dt = pdt;
+
+  // 떨어지는 아이템: 낙하산으로 천천히 내려오다 땅에 닿으면 사라짐
+  for (const it of items) {
+    it.t += dt; it.y += 42 * SK * dt; it.x += Math.sin(it.t * 2 + it.ph) * 14 * dt;
+    if (it.y >= GROUND - 12) {
+      it.dead = true;
+      for (let i = 0; i < 6; i++) particles.push({ x: it.x, y: GROUND - 6, vx: rand(-30, 30), vy: rand(-40, -10), life: 0.6, max: 0.6, size: rand(2, 3), color: '200,200,210' });
+    }
+  }
+  items = items.filter(it => !it.dead);
+  for (const r of rings) r.t += dt;
+  rings = rings.filter(r => r.t < r.life);
+
+  // 적 항공기: 출현 주기는 단계별 표를 따름 (주기 0 = 이 단계엔 안 나옴)
+  if (!over) {
+    PLANE_TYPES.forEach((T, i) => {
+      const c = planeCfg(T);
+      if (!c.every) { planeTimers[i] = null; return; }   // 아직 등장 단계가 아님
+      if (planeTimers[i] == null) planeTimers[i] = c.every;
+      planeTimers[i] -= dt;
+      if (planeTimers[i] <= 0) { planeTimers[i] = c.every; spawnPlane(T, c); }
+    });
+  }
+  for (const p of planes) {
+    const pd = slowT > 0 ? dt * SLOW_FACTOR : dt;   // 감속 아이템: 비행기도 50%
+    p.x += p.vx * pd; p.y += Math.sin((p.x + p.phase) / 90) * 12 * pd;
+    if (p.drops && p.drops.length && !over && (p.vx > 0 ? p.x >= p.drops[0] : p.x <= p.drops[0])) { p.drops.shift(); dropBomb(p); }
+    if (p.x < -80 || p.x > W + 80) p.dead = true;
+  }
+  // UFO
+  if (!over && !ufo && level + 1 >= UFO_FROM && (ufoT -= dt) <= 0) spawnUfo();
+  if (ufo) {
+    const pd = slowT > 0 ? dt * SLOW_FACTOR : dt;
+    ufo.t += pd; ufo.x += ufo.vx * pd; ufo.y = ufo.by + Math.sin(ufo.t * 3) * 22; ufo.vy = Math.cos(ufo.t * 3) * 66;
+    if (ufo.x < -60 || ufo.x > W + 60) { ufo = null; ufoT = rand(UFO_EVERY[0], UFO_EVERY[1]); }
+  }
+  // 피격된 포대에서 연기
+  if (site.hitFlash > 0) site.hitFlash -= dt;
+  if (site.hits > 0) {
+    site.smokeT -= dt;
+    if (site.smokeT <= 0) {
+      site.smokeT = Math.max(0.08, 0.35 - site.hits * 0.06);
+      particles.push({ x: site.x + rand(-25, 25), y: site.y - 18, vx: rand(-8, 14), vy: rand(-35, -20), life: 2, max: 2, size: rand(3, 7), color: '60,60,70', smoke: true });
+    }
+  }
+
+  for (const m of interceptors) {
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    m.trail.push(m.x, m.y); if (m.trail.length > 40) m.trail.splice(0, 2);
+    if (m.hm && !m.hm.dead && enemies.includes(m.hm)) {   // 발칸포 유도탄: 목표 쪽으로 조금씩 방향을 틈
+      const sp = Math.hypot(m.vx, m.vy), a = Math.atan2(m.vy, m.vx);
+      let da = Math.atan2(m.hm.y - m.y, m.hm.x - m.x) - a;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      const na = a + clamp(da, -MG_TURN * dt, MG_TURN * dt);
+      m.vx = Math.cos(na) * sp; m.vy = Math.sin(na) * sp;
+    }
+    if (m.mg) {                                      // 기관총 탄: 조준점에서 멈추지 않고 화면 끝까지 날아가며, 닿는 것이 있으면 그 자리에서 터짐
+      if (mgHit(m, dt)) { m.dead = true; addBlast(m.x, m.y, m.r, m.color).shot = m.vol || m; if (m.pellet) Snd.explode(false); else Snd.mgPop(); }
+      else if (m.x < -20 || m.x > W + 20 || m.y < -20 || m.y > GROUND) m.dead = true;
+      continue;
+    }
+    if ((m.tx - m.x) * m.vx + (m.ty - m.y) * m.vy <= 0) {
+      m.dead = true;
+      const bl = addBlast(m.tx, m.ty, m.mg ? MG_R : curInterceptR() * (m.charged ? CHARGE_MULT : 1), m.mg ? '255,220,120' : m.charged ? '255,170,60' : bigT > 0 ? '255,150,60' : undefined); bl.shot = m;
+      if (m.fw) {                                    // 폭죽탄: 사방으로 자탄 12발
+        bl.color = '240,130,250';
+        const sp = interceptSpeed() * FW_SPEED, a0 = rand(0, 6.28);
+        for (let i = 0; i < FW_N; i++) {
+          const a = a0 + i * 6.2832 / FW_N;
+          interceptors.push({ x: m.tx, y: m.ty, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, trail: [], mg: true, pellet: true, r: FW_R, color: '240,130,250', vol: m });
+        }
+        shake = Math.max(shake, 0.15); Snd.chargeShot();
+      }
+      if (m.charged) { shake = Math.max(shake, 0.25); Snd.explode(true); }
+      if (m.mg) Snd.mgPop(); else Snd.explode(false);
+    }
+  }
+  const shards = [];
+  for (const bl of blasts) {
+    bl.t += dt;
+    bl.r = bl.maxR * Math.min(1, bl.t / 0.22);
+    // 미사일·폭탄·항공기는 오직 내가 쏜 요격탄의 폭발(bl.shot)에만 터짐
+    // 격추된 미사일의 폭발·건물에 맞은 폭발은 보이기만 하고 연쇄 폭발을 일으키지 않음
+    if (bl.shot && !bl.evalDone && bl.t >= BLAST_HIT) { bl.evalDone = true; multiKill(bl.shot, bl.x, bl.y); }   // 판정 끝: 멀티킬 보상
+    // 연쇄 폭발 카드가 있으면 내가 격추해서 생긴 폭발(bl.chain)도 판정
+    const live = bl.t < BLAST_HIT && (bl.shot || bl.chain);
+    if (live && ufo && Math.hypot(ufo.x - bl.x, ufo.y - bl.y) < bl.r + 18) ufoDown(bl);
+    if (live) for (const e of enemies) {
+      if (e.kind === 'boss') { bossHit(e, bl, shards); continue; }
+      if (!e.dead && !(e.safeFrom >= bl.id) && !(e.immune > 0) && Math.hypot(e.x - bl.x, e.y - bl.y) < bl.r + 4) {
+        e.dead = true; countHit(bl, e.kind !== 'bomb');
+        if (bl.shot && e.kind !== 'bomb') bl.shot.kills = (bl.shot.kills || 0) + 1;   // 멀티킬 집계
+        // 점수·격추 수는 내 요격 폭발(또는 그 연쇄 폭발)로 터뜨린 것만. 건물에 떨어진 미사일 폭발에 휘말린 건 제외
+        const mine = !!(bl.shot || bl.mine);
+        if (e.kind === 'split') {                    // 분열미사일: 터지지 않고 2개로 쪼개짐 (쪼갠 점수 1점)
+          if (mine) { const pts = e.T.pts * comboMult(combo); addScore(pts); popups.push({ x: e.x, y: e.y - 10, t: 1, txt: '+' + pts }); }
+          splitShards(e, shards);
+          continue;
+        }
+        if (mine) {
+          const pts = e.T.pts * comboMult(combo);    // 콤보 배율 적용
+          addScore(pts);
+          if (e.kind !== 'bomb') kills++;            // 격추한 미사일 수 (폭탄 제외)
+          popups.push({ x: e.x, y: e.y - 10, t: 1, txt: '+' + pts });
+          if (e.gold) {                              // 황금 미사일 보상
+            addScore(GOLD_PTS); ammo += GOLD_AMMO; ammoFlash = 1.2;
+            popups.push({ x: e.x, y: e.y - 34, t: 1.6, txt: `✨ 황금 미사일! +${GOLD_PTS}점 · 탄약 +${GOLD_AMMO}`, big: true });
+            Snd.bonus();
+          }
+        }
+        const cb = addBlast(e.x, e.y, e.kind === 'mirv' ? 34 : 26, e.gold ? '250,204,21' : e.T.trail);   // 격추 폭발
+        cb.mine = mine; cb.chain = perks.chain && mine;                  // 연쇄 폭발 카드: 이 폭발도 주변을 터뜨림
+        killFx(e);
+        Snd.kill(e.kind);
+      }
+    }
+    if (live) for (const p of planes) {
+      if (!p.dead && Math.hypot(p.x - bl.x, p.y - bl.y) < bl.r + 16) {
+        p.dead = true; countHit(bl, false);
+        addBlast(p.x, p.y, 44, '255,170,60');
+        for (let i = 0; i < 16; i++) particles.push({ x: p.x, y: p.y, vx: rand(-120, 120) + p.vx * 0.3, vy: rand(-100, 40), life: 1.6, max: 1.6, size: rand(2, 4), color: '90,95,110', grav: true });
+        Snd.explode(true);
+        addScore(p.T.pts * comboMult(combo));          // 격추 점수: 소형 1, 중형 2 (콤보 배율)
+        if (p.refill) {                                // 보급기: 탄약 충전
+          ammo += p.refill; ammoFlash = 1.2;
+          popups.push({ x: p.x, y: p.y - 20, t: 1.6, txt: `탄약 +${p.refill}발! (+${p.T.pts}점)`, big: true });
+          Snd.refill();
+        } else {                                       // 폭격 전용기: 점수만
+          popups.push({ x: p.x, y: p.y - 20, t: 1.6, txt: `폭격기 격추! +${p.T.pts}`, big: true });
+        }
+      }
+    }
+  }
+  planes = planes.filter(p => !p.dead);
+  enemies = enemies.filter(e => !e.dead);
+  enemies.push(...shards);
+  interceptors = interceptors.filter(m => !m.dead);
+  for (const b of blasts) if (b.t >= BLAST_LIFE && b.shot && !b.shot.auto && !b.shot.comboHit && combo > 0) {   // 미사일을 못 맞힌 요격탄 → 콤보 끊김
+    if (combo >= 3) popups.push({ x: b.x, y: b.y - 20, t: 0.8, txt: '콤보 끊김', red: true });
+    combo = 0;
+  }
+  blasts = blasts.filter(b => b.t < BLAST_LIFE);
+
+  // 파손된 건물에서 연기
+  for (const b of buildings) if (b.hp < b.maxHp) {
+    b.smokeT -= dt;
+    if (b.smokeT <= 0) {
+      b.smokeT = 0.15 + b.hp * 0.08;
+      particles.push({ x: b.x + rand(5, b.w - 5), y: b.hp ? bTop(b) : GROUND - 8, vx: rand(-8, 14), vy: rand(-35, -20), life: 2.2, max: 2.2, size: rand(4, 8), color: '60,60,70', smoke: true });
+    }
+    // 불티: 불길에서 튀어 올라 흩날리는 불씨
+    if (Math.random() < dt * (4 + (b.maxHp - b.hp) * 2)) {
+      particles.push({ x: b.x + rand(4, b.w - 4), y: (b.hp ? bTop(b) : GROUND - 10) - rand(2, 10), vx: rand(-20, 25), vy: rand(-90, -45),
+        life: rand(0.6, 1.2), max: 1.2, size: rand(0.8, 1.8), color: '255,170,60', glow: true });
+    }
+  }
+}
+
+function updateFx(dt) {
+  for (const p of particles) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.grav) p.vy += 300 * dt;
+    if (p.smoke) p.size += dt * 6;
+  }
+  particles = particles.filter(p => p.life > 0 && p.y < GROUND + 5);
+  for (const p of popups) { p.t -= dt; p.y -= 25 * dt; }
+  popups = popups.filter(p => p.t > 0);
+  if (shake > 0) shake = Math.max(0, shake - dt);
+  if (flash > 0) flash = Math.max(0, flash - dt);
+  if (ammoFlash > 0) ammoFlash = Math.max(0, ammoFlash - dt);
+}
+
+// ───────────────────────── 그리기 ─────────────────────────
+// 배경 5종: 밤 / 맑은 대낮 / 새벽 / 저녁 노을 / 구름 낀 낮 — 단계마다 무작위 (바로 전과 같은 건 피함)
+// sky: 위→아래 하늘색, stars: 별 밝기, sun: 해(위치·색), clouds: 구름 색·진하기, city: 먼 건물 실루엣 색
+const SKIES = {
+  night:  { name: '밤', sky: ['#02030c', '#0b0b2e', '#2a1846'], stars: 1, moon: true, clouds: null, city: '#120f2b' },
+  day:    { name: '맑은 대낮', sky: ['#1d5fc4', '#3f8fe0', '#9fd0f5'], stars: 0, sun: { x: 0.8, y: 0.16, r: 30, c: '255,250,220', glow: '255,240,180' }, clouds: { c: '255,255,255', a: 0.75, n: 0.45 }, city: '#5b7ea8' },
+  dawn:   { name: '새벽', sky: ['#1a1f4d', '#5b4a8a', '#f2a07b'], stars: 0.35, sun: { x: 0.25, y: 0.97, r: 34, c: '255,214,170', glow: '255,170,120' }, clouds: { c: '255,190,200', a: 0.45, n: 0.4 }, city: '#3a2f55' },
+  sunset: { name: '저녁 노을', sky: ['#2b1a4d', '#b8456b', '#ff9a3c'], stars: 0, sun: { x: 0.7, y: 0.93, r: 44, c: '255,200,110', glow: '255,110,60' }, clouds: { c: '255,150,120', a: 0.55, n: 0.5 }, city: '#3b1d3a' },
+  cloudy: { name: '구름 낀 낮', sky: ['#55657a', '#7f8fa3', '#b5c0cc'], stars: 0, clouds: { c: '235,238,242', a: 0.85, n: 1 }, cloudDark: true, city: '#56606e' },
+};
+let skyKey = 'night', moonPhase = 'full';
+function pickSky() {
+  const keys = Object.keys(SKIES).filter(k => k !== skyKey);
+  skyKey = keys[randInt(0, keys.length - 1)];
+  moonPhase = Math.random() < 0.5 ? 'full' : 'crescent';
+}
+// 달: 보름달은 무늬가 있는 둥근 달, 초승달은 작은 캔버스에서 둥근 달을 비켜 지워서 만듦
+const moonCv = document.createElement('canvas');
+function drawMoon(x, y, r) {
+  const sz = Math.ceil(r * 2 + 4); moonCv.width = moonCv.height = sz;
+  const m = moonCv.getContext('2d'), c = sz / 2;
+  const mg = m.createRadialGradient(c - r * 0.3, c - r * 0.3, r * 0.1, c, c, r);
+  mg.addColorStop(0, '#fffbe8'); mg.addColorStop(1, '#e6dcb4');
+  m.fillStyle = mg; m.beginPath(); m.arc(c, c, r, 0, 6.28); m.fill();
+  if (moonPhase === 'full') {                                   // 달 표면 무늬
+    m.fillStyle = 'rgba(170,160,120,.35)';
+    [[-0.3, -0.2, 0.22], [0.25, 0.1, 0.16], [-0.05, 0.35, 0.12], [0.3, -0.35, 0.1]].forEach(([dx, dy, rr]) => { m.beginPath(); m.arc(c + dx * r, c + dy * r, rr * r, 0, 6.28); m.fill(); });
+  } else {                                                      // 초승달: 오른쪽이 밝은 눈썹 모양
+    m.globalCompositeOperation = 'destination-out';
+    m.beginPath(); m.arc(c - r * 0.45, c - r * 0.15, r * 0.95, 0, 6.28); m.fill();
+    m.globalCompositeOperation = 'source-over';
+  }
+  const gl = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 3);   // 달무리
+  gl.addColorStop(0, 'rgba(255,245,200,.22)'); gl.addColorStop(1, 'rgba(255,245,200,0)');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, 6.28); ctx.fill();
+  ctx.save(); ctx.shadowColor = 'rgba(255,245,200,.8)'; ctx.shadowBlur = 18;
+  ctx.drawImage(moonCv, x - c, y - c); ctx.restore();
+}
+function drawClouds(C, time, dark) {
+  for (const cl of clouds) {
+    const span = W + 260, x = ((cl.x + time * cl.v) % span + span) % span - 130;
+    if (clouds.indexOf(cl) / clouds.length > C.n) continue;      // 구름 양
+    ctx.save(); ctx.translate(x, cl.y); ctx.scale(cl.s, cl.s);
+    if (dark) {                                                   // 흐린 날: 아래쪽이 회색인 두꺼운 구름
+      ctx.fillStyle = `rgba(120,128,140,${C.a})`;
+      for (const p of cl.puffs) { ctx.beginPath(); ctx.arc(p.dx, p.dy + 6, p.r, 0, 6.28); ctx.fill(); }
+    }
+    ctx.fillStyle = `rgba(${C.c},${C.a})`;
+    for (const p of cl.puffs) { ctx.beginPath(); ctx.arc(p.dx, p.dy, p.r, 0, 6.28); ctx.fill(); }
+    ctx.restore();
+  }
+}
+function drawSky(time) {
+  const S = SKIES[skyKey];
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  g.addColorStop(0, S.sky[0]); g.addColorStop(0.6, S.sky[1]); g.addColorStop(1, S.sky[2]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
+  if (skyKey === 'night') {                                       // 은은한 성운
+    const n = ctx.createRadialGradient(W * 0.78, 120, 10, W * 0.78, 120, 260);
+    n.addColorStop(0, 'rgba(120,60,200,.22)'); n.addColorStop(1, 'rgba(120,60,200,0)');
+    ctx.fillStyle = n; ctx.fillRect(0, 0, W, GROUND);
+  }
+  if (S.stars) {
+    for (const s of stars) {
+      if (S.stars < 1 && s.y > GROUND * 0.45) continue;           // 새벽: 위쪽에만 희미한 별
+      ctx.globalAlpha = S.stars * (0.5 + 0.5 * Math.sin(time * 2 + s.p));
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (S.moon) drawMoon(W * 0.16, GROUND * 0.17, moonPhase === 'full' ? 30 : 34);
+  if (S.sun) {                                                    // 해 + 햇무리
+    const sx = W * S.sun.x, sy = GROUND * S.sun.y, r = S.sun.r;
+    const sg = ctx.createRadialGradient(sx, sy, r * 0.5, sx, sy, r * 5);
+    sg.addColorStop(0, `rgba(${S.sun.glow},.55)`); sg.addColorStop(1, `rgba(${S.sun.glow},0)`);
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, GROUND);
+    ctx.fillStyle = `rgb(${S.sun.c})`; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.28); ctx.fill();
+  }
+  // 먼 스카이라인
+  ctx.fillStyle = S.city;
+  for (const s of skyline) ctx.fillRect(s.x, GROUND - s.h, s.w, s.h);
+}
+
+// 차량(승용차·트럭): 1발에 파괴, 파괴되면 시커먼 잔해에서 불길
+function drawVehicle(b) {
+  const x = b.x, w = b.w, h = b.h, k = w / (b.kind === 'truck' ? 46 : 32), t = performance.now() / 1000;
+  ctx.save();
+  if (b.hp > 0) {
+    ctx.translate(x + w / 2, 0); ctx.scale(b.dir, 1); ctx.translate(-w / 2, 0);   // 방향(왼쪽/오른쪽)
+    const wr = 3.6 * k, wy = GROUND - wr;
+    if (b.kind === 'truck') {
+      // 짐칸
+      ctx.fillStyle = b.color; ctx.fillRect(0, GROUND - h, w * 0.66, h - wr * 1.2);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(0, GROUND - h * 0.55, w * 0.66, 2.5 * k);   // 줄무늬
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.strokeRect(0.5, GROUND - h + 0.5, w * 0.66 - 1, h - wr * 1.2 - 1);
+      // 운전석
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath(); ctx.moveTo(w * 0.68, GROUND - wr * 1.2); ctx.lineTo(w * 0.68, GROUND - h * 0.82);
+      ctx.lineTo(w * 0.86, GROUND - h * 0.82); ctx.lineTo(w, GROUND - h * 0.45); ctx.lineTo(w, GROUND - wr * 1.2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath(); ctx.moveTo(w * 0.74, GROUND - h * 0.48); ctx.lineTo(w * 0.74, GROUND - h * 0.74); ctx.lineTo(w * 0.85, GROUND - h * 0.74); ctx.lineTo(w * 0.95, GROUND - h * 0.48); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(w - 2 * k, GROUND - h * 0.4, 2 * k, 2.5 * k);   // 전조등
+      for (const fx of [0.14, 0.42, 0.84]) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(w * fx, wy, wr, 0, 6.28); ctx.fill(); ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.arc(w * fx, wy, wr * 0.4, 0, 6.28); ctx.fill(); }
+    } else {
+      // 승용차: 차체 + 둥근 지붕 + 유리창
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.roundRect(0, GROUND - h * 0.62, w, h * 0.62 - wr * 0.6, 3 * k); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(w * 0.2, GROUND - h * 0.6); ctx.lineTo(w * 0.32, GROUND - h); ctx.lineTo(w * 0.68, GROUND - h); ctx.lineTo(w * 0.84, GROUND - h * 0.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath(); ctx.moveTo(w * 0.27, GROUND - h * 0.62); ctx.lineTo(w * 0.35, GROUND - h * 0.92); ctx.lineTo(w * 0.48, GROUND - h * 0.92); ctx.lineTo(w * 0.48, GROUND - h * 0.62); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(w * 0.52, GROUND - h * 0.62); ctx.lineTo(w * 0.52, GROUND - h * 0.92); ctx.lineTo(w * 0.66, GROUND - h * 0.92); ctx.lineTo(w * 0.77, GROUND - h * 0.62); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(w - 2 * k, GROUND - h * 0.5, 2 * k, 2 * k);   // 전조등
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(0, GROUND - h * 0.5, 1.5 * k, 2 * k);         // 후미등
+      for (const fx of [0.22, 0.78]) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(w * fx, wy, wr, 0, 6.28); ctx.fill(); ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.arc(w * fx, wy, wr * 0.4, 0, 6.28); ctx.fill(); }
+    }
+  } else {
+    // 파괴된 차량: 찌그러진 시커먼 잔해 + 불
+    ctx.fillStyle = '#1f2028';
+    ctx.beginPath(); ctx.moveTo(x, GROUND);
+    for (let i = 0; i < b.jag.length; i++) ctx.lineTo(x + w * i / (b.jag.length - 1), GROUND - h * 0.45 + b.jag[i]);
+    ctx.lineTo(x + w, GROUND); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0b0b0f';
+    for (const fx of [0.22, 0.78]) { ctx.beginPath(); ctx.arc(x + w * fx, GROUND - 3, 3, 0, 6.28); ctx.fill(); }
+  }
+  ctx.restore();
+  if (b.hp === 0) drawFire(x + w / 2, GROUND - h * 0.4, b.kind === 'truck' ? 10 : 8, x * 0.37, t);
+  else { ctx.fillStyle = '#4ade80'; ctx.fillRect(x + w / 2 - 5, GROUND - h - 9, 10, 3); }   // 내구도 1칸
+}
+
+function drawBuilding(b) {
+  if (isVehicle(b)) return drawVehicle(b);
+  const top = bTop(b);
+  ctx.save();
+  // 몸체 (파괴된 윗부분은 들쭉날쭉하게)
+  const house = b.kind === 'house', intact = b.hp === b.maxHp, st = b.style;
+  const roofFrac = house ? [0.4, 0, 0.42][st] : 0;                 // 집 위쪽이 지붕인 비율 (평지붕 집은 0)
+  const wallTop = intact ? GROUND - b.h * (1 - roofFrac) : top;
+  ctx.beginPath();
+  ctx.moveTo(b.x, GROUND);
+  if (intact) { ctx.lineTo(b.x, wallTop); ctx.lineTo(b.x + b.w, wallTop); }
+  else {
+    const base = b.hp === 0 ? GROUND - (house ? 8 : 14) : top;
+    for (let i = 0; i < b.jag.length; i++) ctx.lineTo(b.x + b.w * i / (b.jag.length - 1), base + b.jag[i] * (b.hp === 0 ? 0.5 : 1));
+  }
+  ctx.lineTo(b.x + b.w, GROUND); ctx.closePath();
+  if (b.hp === 0) ctx.fillStyle = '#2a2d3a';
+  else if (!house && st === 1) {                                     // 유리 마천루: 청록 유리 그라데이션
+    const g = ctx.createLinearGradient(b.x, 0, b.x + b.w, 0);
+    g.addColorStop(0, '#2b7f8c'); g.addColorStop(0.5, '#1f5f6b'); g.addColorStop(1, '#143a44');
+    ctx.fillStyle = g;
+  } else ctx.fillStyle = b.color;
+  ctx.fill();
+  ctx.save(); ctx.clip();
+  if (b.hp > 0) {
+    const glow = 'rgba(255,214,120,.9)';
+    if (house && st === 0) {                                         // 박공지붕 주택: 문 + 창 2개
+      ctx.fillStyle = '#4a3222'; ctx.fillRect(b.x + b.w * 0.42, GROUND - 16, b.w * 0.22, 16);
+      ctx.fillStyle = glow;
+      ctx.fillRect(b.x + 5, GROUND - b.h * 0.45, 8, 7);
+      ctx.fillRect(b.x + b.w - 13, GROUND - b.h * 0.45, 8, 7);
+    } else if (house && st === 1) {                                  // 현대식 2층: 2층 통유리 + 1층 문·창, 층 구분선
+      const mid = GROUND - b.h * 0.5;
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(b.x, mid - 1, b.w, 2);
+      ctx.fillStyle = glow; ctx.fillRect(b.x + 4, GROUND - b.h * 0.86, b.w - 8, b.h * 0.26);
+      ctx.fillStyle = 'rgba(60,60,60,.6)'; ctx.fillRect(b.x + b.w / 2 - 0.5, GROUND - b.h * 0.86, 1, b.h * 0.26);
+      ctx.fillStyle = '#6b4f3a'; ctx.fillRect(b.x + 4, GROUND - 15, 9, 15);
+      ctx.fillStyle = glow; ctx.fillRect(b.x + b.w - 16, GROUND - b.h * 0.38, 11, 8);
+    } else if (house) {                                              // 한옥: 나무 기둥 + 창호지 격자문
+      ctx.fillStyle = '#6b4226';
+      for (const fx of [0, 0.33, 0.66, 1]) ctx.fillRect(b.x + Math.min(b.w - 3, b.w * fx - (fx ? 1.5 : 0)), wallTop, 3, GROUND - wallTop);
+      ctx.fillRect(b.x, wallTop, b.w, 2.5);
+      ctx.fillRect(b.x, GROUND - 5, b.w, 5);                         // 기단
+      for (const fx of [0.04, 0.37, 0.7]) {
+        const dx = b.x + b.w * fx + 2.5, dw = b.w * 0.26 - 2, dy = wallTop + 4, dh = GROUND - 7 - dy;
+        ctx.fillStyle = 'rgba(255,220,150,.85)'; ctx.fillRect(dx, dy, dw, dh);
+        ctx.fillStyle = 'rgba(107,66,38,.8)';
+        ctx.fillRect(dx + dw / 2 - 0.5, dy, 1, dh);
+        for (let yy = dy + 4; yy < dy + dh; yy += 4) ctx.fillRect(dx, yy, dw, 0.8);
+      }
+    } else {                                                         // 빌딩 3종: 스타일별 창문 격자
+      const L = b.L;
+      for (const w of b.win) {
+        const wx = b.x + b.wx0 + w.c * L.cw, wy = GROUND - L.y0 - (w.r + 1) * L.ch;
+        if (st === 1) ctx.fillStyle = w.on ? 'rgba(170,240,255,.55)' : 'rgba(10,35,45,.45)';
+        else ctx.fillStyle = w.on ? 'rgba(255,220,130,.85)' : 'rgba(20,25,45,.9)';
+        ctx.fillRect(wx, wy, L.ww, L.wh);
+        if (st === 2 && w.c === 0) {                                 // 아파트: 층마다 발코니 난간
+          ctx.fillStyle = 'rgba(230,220,205,.55)'; ctx.fillRect(b.x + 2, wy + L.wh + 1, b.w - 4, 2);
+        }
+      }
+      if (st === 1) {                                                // 유리 마천루: 세로 멀리언 + 빛 반사
+        ctx.fillStyle = 'rgba(200,245,255,.18)';
+        for (let xx = b.x + 2; xx < b.x + b.w; xx += 8) ctx.fillRect(xx, GROUND - b.h, 1, b.h);
+        ctx.fillStyle = 'rgba(255,255,255,.08)';
+        ctx.beginPath(); ctx.moveTo(b.x, GROUND - b.h * 0.2); ctx.lineTo(b.x + b.w * 0.5, GROUND - b.h); ctx.lineTo(b.x + b.w * 0.75, GROUND - b.h); ctx.lineTo(b.x, GROUND - b.h * 0.02); ctx.closePath(); ctx.fill();
+      }
+      if (st === 2) { ctx.fillStyle = '#3f2a22'; ctx.fillRect(b.x + b.w / 2 - 5, GROUND - 12, 10, 12); }   // 아파트 현관
+    }
+  }
+  if (!intact) {                                                    // 그을음
+    const sg = ctx.createLinearGradient(0, top - 10, 0, top + 40);
+    sg.addColorStop(0, 'rgba(0,0,0,.75)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sg; ctx.fillRect(b.x, top - 15, b.w, 55);
+  }
+  ctx.restore();
+  if (intact) {                                                     // 지붕·옥상 장식 (멀쩡할 때만)
+    ctx.fillStyle = b.roof || b.color;
+    if (house && st === 0) {                                        // 박공지붕 + 굴뚝
+      ctx.beginPath(); ctx.moveTo(b.x - 5, wallTop); ctx.lineTo(b.x + b.w / 2, top); ctx.lineTo(b.x + b.w + 5, wallTop); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#555'; ctx.fillRect(b.x + b.w * 0.7, top + 6, 5, 10);
+    } else if (house && st === 1) {                                 // 평지붕 처마
+      ctx.fillRect(b.x - 4, top - 3, b.w + 8, 4);
+    } else if (house) {                                             // 한옥 기와지붕: 양 끝이 위로 휘어 올라간 처마
+      const x = b.x, w = b.w, rt = top + 3;
+      ctx.beginPath();
+      ctx.moveTo(x - 9, wallTop - 7);
+      ctx.quadraticCurveTo(x + 2, wallTop - 1, x + w * 0.2, rt);
+      ctx.lineTo(x + w * 0.8, rt);
+      ctx.quadraticCurveTo(x + w - 2, wallTop - 1, x + w + 9, wallTop - 7);
+      ctx.lineTo(x + w + 5, wallTop); ctx.lineTo(x - 5, wallTop); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 1;   // 기왓골
+      for (let i = 1; i < 6; i++) { const yy = rt + (wallTop - rt) * i / 6; ctx.beginPath(); ctx.moveTo(x - 2, yy); ctx.lineTo(x + w + 2, yy); ctx.stroke(); }
+      ctx.fillStyle = '#23262d'; ctx.fillRect(x + w * 0.16, rt - 3, w * 0.68, 3.5);   // 용마루
+    } else if (st === 0) {                                          // 사무용 타워: 안테나 + 깜박이는 항공등
+      ctx.fillStyle = '#9ca3af'; ctx.fillRect(b.x + b.w / 2 - 1, top - 16, 2, 16);
+      ctx.fillStyle = Math.sin(performance.now() / 300 + b.x) > 0 ? '#ef4444' : '#7f1d1d';
+      ctx.beginPath(); ctx.arc(b.x + b.w / 2, top - 17, 2, 0, 6.28); ctx.fill();
+    } else if (st === 1) {                                          // 유리 마천루: 사선으로 깎인 왕관 지붕
+      ctx.fillStyle = '#2b7f8c';
+      ctx.beginPath(); ctx.moveTo(b.x, top); ctx.lineTo(b.x + b.w, top - 18); ctx.lineTo(b.x + b.w, top); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(200,245,255,.4)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(b.x, top); ctx.lineTo(b.x + b.w, top - 18); ctx.stroke();
+    } else {                                                        // 벽돌 아파트: 옥상 물탱크
+      ctx.fillStyle = '#5b4636';
+      ctx.fillRect(b.x + b.w * 0.62, top - 4, 2, 4); ctx.fillRect(b.x + b.w * 0.62 + 12, top - 4, 2, 4);
+      ctx.fillStyle = '#8b6b4f'; ctx.fillRect(b.x + b.w * 0.6, top - 13, 18, 9);
+      ctx.fillStyle = '#2a2d3a'; ctx.fillRect(b.x + 4, top - 3, b.w - 8, 3);   // 옥상 난간
+    }
+  }
+  ctx.restore();
+  // 불: 부서진 윗면, 무너진 잔해 위에서 일렁이는 불길
+  if (!intact) {
+    const t = performance.now() / 1000;
+    if (b.hp > 0) {
+      const n = b.maxHp - b.hp + 1;
+      for (let i = 0; i < n; i++) {
+        const fx = b.x + b.w * (i + 0.5) / n, fy = top + b.jag[Math.min(4, i + 1)] * 0.6 + 2;
+        drawFire(fx, fy, 8 + (b.maxHp - b.hp) * 2, b.x * 0.37 + i * 2.3, t);
+      }
+    } else {                                                        // 잔해 화재
+      const base = GROUND - (house ? 8 : 14) + 2;
+      for (let i = 0; i < 2; i++) drawFire(b.x + b.w * (0.3 + i * 0.4), base + b.jag[i * 2 + 1] * 0.5, house ? 9 : 12, b.x * 0.37 + i * 3.1, t);
+    }
+  }
+  // 내구도 바 (집 2칸, 빌딩 3칸)
+  if (b.hp > 0) {
+    const seg = 12, bw = b.maxHp * seg, bx = b.x + b.w / 2 - bw / 2, by = top - (intact && !house ? 26 : 16);   // 안테나·물탱크 위로
+    for (let i = 0; i < b.maxHp; i++) {
+      const ratio = b.hp / b.maxHp;
+      ctx.fillStyle = i < b.hp ? (ratio === 1 ? '#4ade80' : ratio > 0.5 ? '#facc15' : '#ef4444') : 'rgba(255,255,255,.15)';
+      ctx.fillRect(bx + i * seg, by, seg - 2, 4);
+    }
+  }
+}
+
+// 실감나는 불길: 바깥(빨강)→중간(주황)→속(노랑) 3겹의 혀 모양 불꽃이 따로 일렁이고 흔들림
+function drawFire(x, y, s, seed, t) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const gy = y - s * 0.7;                                           // 주변을 밝히는 불빛
+  const gl = ctx.createRadialGradient(x, gy, 0, x, gy, s * 2.4);
+  gl.addColorStop(0, `rgba(255,120,30,${0.28 + 0.08 * Math.sin(t * 13 + seed)})`); gl.addColorStop(1, 'rgba(255,60,10,0)');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, gy, s * 2.4, 0, 6.28); ctx.fill();
+  const layers = [[1, '255,60,15', 0.75], [0.72, '255,140,30', 0.85], [0.45, '255,235,150', 0.95]];
+  for (const [k, c, a] of layers) {
+    const w = s * 0.62 * k, h = s * 2 * k;
+    const g = ctx.createLinearGradient(0, y, 0, y - h * 1.3);
+    g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x - w, y);
+    const tongues = 3;
+    for (let i = 0; i < tongues; i++) {
+      const x0 = x - w + (2 * w) * i / tongues, x1 = x - w + (2 * w) * (i + 1) / tongues, mid = (x0 + x1) / 2;
+      const flick = 0.75 + 0.25 * Math.sin(t * 11 + seed + i * 2.1) + 0.15 * Math.sin(t * 23 + seed * 1.7 + i);
+      const th = h * (i === 1 ? 1 : 0.68) * flick;                 // 가운데 혀가 가장 높음
+      const sway = Math.sin(t * 6 + seed + i * 1.3) * w * 0.6;     // 바람에 흔들림
+      ctx.quadraticCurveTo(x0 + (mid - x0) * 0.2, y - th * 0.55, mid + sway, y - th);
+      ctx.quadraticCurveTo(x1 - (x1 - mid) * 0.2, y - th * 0.55, x1, y);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawSite() {
+  const { x, y } = site;
+  ctx.save();
+  if (site.hitFlash > 0 && Math.sin(performance.now() / 40) > 0) ctx.globalAlpha = 0.55;   // 피격 시 깜박임
+  ctx.fillStyle = site.hits ? '#3b4250' : '#4b5563';
+  ctx.beginPath(); ctx.moveTo(x - 42, y); ctx.lineTo(x - 30, y - 18); ctx.lineTo(x + 30, y - 18); ctx.lineTo(x + 42, y); ctx.fill();
+  ctx.fillStyle = '#64748b';
+  ctx.beginPath(); ctx.arc(x, y - 18, 20, Math.PI, 0); ctx.fill();
+  // 포신
+  ctx.translate(x, y - 30); ctx.rotate(site.angle + Math.PI / 2);
+  if (mgOn()) {                                      // 기관총·발칸포 포대: 굵은 몸통 + 돌아가는 총열 3개 + 총구 불꽃
+    const spin = performance.now() / (presses.size ? 25 : 200);
+    ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-9, -12, 18, 12);
+    for (let i = 0; i < 3; i++) { const ox = Math.sin(spin + i * 2.09) * 4; ctx.fillStyle = Math.cos(spin + i * 2.09) > 0 ? '#e5e7eb' : '#9ca3af'; ctx.fillRect(ox - 1.6, -34, 3.2, 24); }
+    ctx.fillStyle = '#374151'; ctx.fillRect(-6, -30, 12, 3); ctx.fillRect(-6, -20, 12, 3);
+    if (presses.size && Math.random() < 0.7) { ctx.fillStyle = 'rgba(255,220,120,.9)'; ctx.beginPath(); ctx.moveTo(-5, -34); ctx.lineTo(0, -44 - Math.random() * 6); ctx.lineTo(5, -34); ctx.fill(); }
+  } else {
+    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-4, -26, 8, 26);
+    ctx.fillStyle = reload > 0 ? '#f87171' : '#38bdf8'; ctx.fillRect(-4, -28, 8, 4);
+  }
+  ctx.restore();
+  if (site.hits) {                                   // 피격 흔적 (그을음·균열)
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    for (let i = 0; i < Math.min(site.hits, 4); i++) { ctx.beginPath(); ctx.ellipse(x - 22 + i * 15, y - 8 - (i % 2) * 6, 7, 4, 0, 0, 6.28); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(15,15,20,.8)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x - 10, y - 18); ctx.lineTo(x - 4, y - 10); ctx.lineTo(x - 9, y - 3); ctx.stroke();
+  }
+  // 레이더 표시등
+  ctx.fillStyle = Math.sin(performance.now() / 200) > 0 ? '#22d3ee' : '#0e7490';
+  ctx.beginPath(); ctx.arc(x + 26, y - 10, 3, 0, 6.28); ctx.fill();
+  // 포대가 공격 대상이 되면(또는 피격되면) 내구도 5칸 표시 + 피격 수만큼 불길
+  const T = site.tgt;
+  if (T.hp < T.maxHp || targets().includes(T)) {
+    const t = performance.now() / 1000;
+    for (let i = 0; i < T.maxHp - T.hp; i++) drawFire(x - 24 + i * 12, y - 12 - (i % 2) * 6, T.hp ? 7 : 12, i * 1.7 + 3, t);
+    const seg = 10, bw = T.maxHp * seg, bx = x - bw / 2, by = y - 70;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(bx - 2, by - 2, bw + 2, 8);
+    for (let i = 0; i < T.maxHp; i++) {
+      const r = T.hp / T.maxHp;
+      ctx.fillStyle = i < T.hp ? (r > 0.6 ? '#4ade80' : r > 0.3 ? '#facc15' : '#ef4444') : 'rgba(255,255,255,.15)';
+      ctx.fillRect(bx + i * seg, by, seg - 2, 4);
+    }
+  }
+  // 남은 탄약 표시판
+  const low = ammo <= 10, blink = ammoFlash > 0 && Math.sin(performance.now() / 60) > 0;
+  const vul = !stageMG && mgT > 0;                   // 발칸포 쓰는 중: 남은 시간을 빨간색으로
+  ctx.fillStyle = vul ? 'rgba(80,0,0,.75)' : 'rgba(0,0,0,.65)'; ctx.strokeStyle = vul || low ? '#ef4444' : '#38bdf8'; ctx.lineWidth = vul ? 2 : 1.5;
+  ctx.beginPath(); ctx.roundRect(x - 36, y + 8, 72, 26, 6); ctx.fill(); ctx.stroke();
+  ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = vul ? '#ff4d4d' : blink ? '#fde047' : low ? '#f87171' : '#e0f2fe';
+  ctx.fillText(stageMG ? '🔫 ∞' : vul ? '🔫 ' + Math.ceil(mgT) + '초' : '🚀 ' + ammo, x, y + 22);
+  ctx.textBaseline = 'alphabetic';
+  // 동시 발사 가능 수: 남은 칸만큼 하늘색 점
+  if (perks && !stageMG) { const n = maxShots(), used = activeShots();
+    for (let i = 0; i < n; i++) { ctx.fillStyle = i < n - used ? '#38bdf8' : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(x - (n - 1) * 6 + i * 12, y + 44, 3.5, 0, 6.28); ctx.fill(); } }
+}
+
+// 프로펠러 폭격기 (옆모습): 둥근 동체, 유리 기수, 곧은 날개, 엔진과 돌아가는 프로펠러, 쌍수직꼬리
+function drawPropBomber(p) {
+  const t = performance.now() / 1000;
+  ctx.fillStyle = p.T.body; ctx.strokeStyle = '#9aa37a'; ctx.lineWidth = 1;
+  // 꼬리 날개
+  ctx.beginPath(); ctx.moveTo(-30, -5); ctx.lineTo(-37, -21); ctx.lineTo(-44, -21); ctx.lineTo(-42, -3); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillRect(-46, -2, 16, 3);
+  // 동체
+  ctx.beginPath(); ctx.moveTo(38, 0); ctx.quadraticCurveTo(35, -8, 22, -8); ctx.lineTo(-30, -6); ctx.lineTo(-44, -3);
+  ctx.lineTo(-44, 1); ctx.lineTo(-28, 6); ctx.lineTo(22, 7); ctx.quadraticCurveTo(35, 7, 38, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // 유리 기수 + 조종석 + 상부 기총 돔
+  ctx.fillStyle = 'rgba(125,211,252,.65)';
+  ctx.beginPath(); ctx.ellipse(32, -0.5, 6, 5.5, 0, -1.6, 1.6); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,40,60,.7)'; ctx.beginPath(); ctx.moveTo(30, -5); ctx.lineTo(30, 5); ctx.moveTo(34, -4); ctx.lineTo(34, 4); ctx.stroke();
+  ctx.fillStyle = 'rgba(125,211,252,.6)';
+  ctx.beginPath(); ctx.ellipse(19, -8, 7, 3, 0, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-8, -6.5, 4, 3, 0, Math.PI, 0); ctx.fill();
+  // 폭탄창 문
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-6, 5, 16, 2);
+  // 날개
+  ctx.fillStyle = '#3d4419'; ctx.strokeStyle = '#9aa37a';
+  ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-14, 0); ctx.lineTo(-18, 4); ctx.lineTo(8, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // 엔진 나셀
+  ctx.fillStyle = '#2f3414';
+  ctx.beginPath(); ctx.ellipse(10, 3, 10, 4.5, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.arc(21, 3, 2, 0, 6.28); ctx.fill();   // 스피너
+  // 돌아가는 프로펠러: 흐릿한 회전 원판 + 길이가 변하는 날
+  ctx.fillStyle = 'rgba(210,215,230,.22)'; ctx.beginPath(); ctx.ellipse(22.5, 3, 2.2, 12, 0, 0, 6.28); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,30,35,.85)'; ctx.lineWidth = 1.6;
+  for (let k = 0; k < 3; k++) {
+    const L = 12 * Math.cos(t * 55 + k * 2.094);
+    ctx.beginPath(); ctx.moveTo(22.5, 3); ctx.lineTo(22.5, 3 + L); ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+}
+
+function drawPlane(p) {
+  const dir = p.vx > 0 ? 1 : -1;
+  const s = p.T.size;
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(dir * s, s);
+  if (p.T.prop) drawPropBomber(p);
+  else {
+  ctx.fillStyle = p.T.body; ctx.strokeStyle = '#8b93a7'; ctx.lineWidth = 1;
+  // 동체
+  ctx.beginPath(); ctx.moveTo(30, 0); ctx.quadraticCurveTo(18, -7, -24, -5); ctx.lineTo(-30, -14); ctx.lineTo(-34, -14);
+  ctx.lineTo(-30, 2); ctx.quadraticCurveTo(10, 7, 30, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // 날개
+  ctx.beginPath(); ctx.moveTo(6, 1); ctx.lineTo(-14, 16); ctx.lineTo(-20, 16); ctx.lineTo(-8, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // 조종석
+  ctx.fillStyle = '#7dd3fc'; ctx.beginPath(); ctx.ellipse(16, -4, 6, 3, 0, 0, 6.28); ctx.fill();
+  // 엔진 불꽃
+  ctx.fillStyle = `rgba(255,${150 + Math.random() * 80},60,.9)`;
+  ctx.beginPath(); ctx.ellipse(-36, -2, 6 + Math.random() * 3, 2.5, 0, 0, 6.28); ctx.fill();
+  }
+  ctx.restore();
+  // 깜박이는 항법등 + 표시
+  const on = Math.sin(performance.now() / 150) > 0;
+  ctx.fillStyle = on ? '#ef4444' : '#7f1d1d'; ctx.beginPath(); ctx.arc(p.x - dir * 14 * s, p.y + 15 * s, 2, 0, 6.28); ctx.fill();
+  ctx.font = `bold ${Math.round(12 * s)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = p.T.label;
+  ctx.fillText(p.T.tag || `+${p.refill}`, p.x, p.y - 18 * s);
+}
+
+function drawTrail(arr, color, width) {
+  if (arr.length < 4) return;
+  for (let i = 2; i < arr.length; i += 2) {
+    ctx.strokeStyle = `rgba(${color},${(i / arr.length) * 0.8})`; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(arr[i - 2], arr[i - 1]); ctx.lineTo(arr[i], arr[i + 1]); ctx.stroke();
+  }
+}
+
+function drawBomb(e) {
+  // 날아가는 방향으로 기울어짐 (머리가 진행 방향)
+  ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(Math.atan2(e.vy, e.vx) - Math.PI / 2 + Math.sin(performance.now() / 90 + e.wob) * 0.06);
+  ctx.shadowColor = 'rgba(255,255,255,.35)'; ctx.shadowBlur = 6;
+  ctx.fillStyle = '#0b0b0f'; ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 8, 0, 0, 6.28); ctx.fill(); ctx.stroke();   // 몸통
+  ctx.shadowBlur = 0;
+  ctx.beginPath(); ctx.moveTo(-5, -12); ctx.lineTo(5, -12); ctx.lineTo(2, -6); ctx.lineTo(-2, -6); ctx.closePath(); ctx.fill(); ctx.stroke(); // 꼬리날개
+  ctx.fillStyle = Math.sin(performance.now() / 80 + e.wob) > 0 ? '#ef4444' : '#450a0a';
+  ctx.beginPath(); ctx.arc(0, 2, 1.6, 0, 6.28); ctx.fill();
+  ctx.restore();
+}
+
+function drawEnemy(e) {
+  if (e.kind === 'bomb') return drawBomb(e);
+  const T = e.gold ? { ...e.T, trail: '250,204,21', body: '#fde047', glow: '#facc15', flame: '#fffbeb' } : e.T, s = T.size, hot = e.kind === 'warhead';
+  const dim = e.kind === 'normal' && !e.gold;      // 일반 미사일은 흐리게 → 특수 미사일이 눈에 띄게
+  ctx.save(); if (dim) ctx.globalAlpha = 0.55;
+  drawTrail(e.trail, T.trail, e.kind === 'hyper' ? 3 : e.kind === 'fast' || e.kind === 'mirv' || e.kind === 'turn' || e.kind === 'turn2' || e.kind === 'split' || e.kind === 'glide' ? 2.5 : 2);
+  const a = Math.atan2(e.vy, e.vx);
+  ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a); ctx.scale(s, s);
+  ctx.shadowColor = T.glow; ctx.shadowBlur = hot ? 22 : 14;
+  ctx.fillStyle = T.body;
+  if (e.kind !== 'boss') { ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-7, -3.5); ctx.lineTo(-7, 3.5); ctx.closePath(); ctx.fill(); }
+  if (e.kind === 'hyper') {                      // 초고속: 고속 미사일 머리 앞에 작은 빨간 삼각형
+    ctx.fillStyle = '#ff0000'; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(9.5, -2.8); ctx.lineTo(9.5, 2.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  if (e.kind === 'glide') {                      // 활강: 뒤로 젖힌 날개 한 쌍
+    ctx.fillStyle = '#65a30d';
+    ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(-5, -7.5); ctx.lineTo(-2, 0); ctx.lineTo(-5, 7.5); ctx.closePath(); ctx.fill();
+  }
+  if (e.kind === 'turn2') {                      // 2번꺾는: 몸통에 띠 2개
+    ctx.fillStyle = '#831843'; ctx.fillRect(-4, -3, 1.6, 6); ctx.fillRect(0, -2, 1.6, 4);
+  }
+  if (e.kind === 'mirv') {                       // 다탄두: 탄두 묶음 표시 + 깜박이는 경고등
+    ctx.fillStyle = '#7e22ce'; ctx.fillRect(-4, -5, 6, 10);
+    ctx.fillStyle = Math.sin(performance.now() / 70) > 0 ? '#fff' : '#f0abfc';
+    ctx.beginPath(); ctx.arc(5, 0, 1.6, 0, 6.28); ctx.fill();
+  }
+  if (e.kind === 'split') {                      // 분열: 몸통 가운데 갈라질 금 + 깜박이는 두 점
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-7, 0); ctx.stroke();
+    ctx.fillStyle = Math.sin(performance.now() / 90) > 0 ? '#fff' : '#5eead4';
+    ctx.beginPath(); ctx.arc(1, -1.8, 1.1, 0, 6.28); ctx.arc(1, 1.8, 1.1, 0, 6.28); ctx.fill();
+  }
+  if (e.kind === 'boss') {                       // 보스: 검은 로켓 (뾰족한 머리 + 원통 몸통 + 꼬리날개 + 붉은 띠), 피격 시 번쩍임
+    const rocket = () => {
+      ctx.beginPath(); ctx.moveTo(11, 0); ctx.quadraticCurveTo(8, -2.6, 5, -2.6); ctx.lineTo(-7, -2.6); ctx.lineTo(-7, 2.6); ctx.lineTo(5, 2.6); ctx.quadraticCurveTo(8, 2.6, 11, 0); ctx.closePath();
+    };
+    ctx.fillStyle = '#7f1d1d';                     // 꼬리날개 (위·아래)
+    ctx.beginPath(); ctx.moveTo(-3, -2.4); ctx.lineTo(-8, -5.5); ctx.lineTo(-8, -2.4); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-3, 2.4); ctx.lineTo(-8, 5.5); ctx.lineTo(-8, 2.4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0b0b0f'; rocket(); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 0.4; rocket(); ctx.stroke();
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(4, -2.6, 1.2, 5.2); ctx.fillRect(-5, -2.6, 1.2, 5.2);   // 붉은 띠 2개
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(-0.5, 0, 1.3, 0, 6.28); ctx.fill();          // 노란 방사능 표시
+    ctx.fillStyle = '#0b0b0f'; for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.5; ctx.beginPath(); ctx.moveTo(-0.5, 0); ctx.arc(-0.5, 0, 1.2, a, a + 0.7); ctx.closePath(); ctx.fill(); }
+    if (e.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,.75)'; rocket(); ctx.fill(); }
+  }
+  ctx.fillStyle = T.flame;
+  ctx.beginPath(); ctx.arc(-8, 0, (2.6 + Math.random() * 1.4) * (hot ? 1.6 : 1), 0, 6.28); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+  const now = performance.now() / 1000;
+  if (e.gold) {                                  // 황금 미사일: 반짝이는 별
+    ctx.fillStyle = `rgba(255,250,200,${0.6 + 0.4 * Math.sin(now * 12)})`; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('✦', e.x + Math.cos(now * 6) * 12, e.y + Math.sin(now * 6) * 12);
+  }
+  if (isDanger(e)) {                             // 위험 표시: 붉게 맥박치는 고리 + '!'
+    const r = (e.kind === 'boss' ? 30 : 14) + Math.sin(now * 10) * 2;
+    ctx.strokeStyle = `rgba(255,60,60,${0.55 + 0.35 * Math.sin(now * 10)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 6.28); ctx.stroke();
+    ctx.fillStyle = '#ff4d4d'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', e.x + r + 5, e.y - r + 6);
+  }
+  if (e.maxHp) {                                 // 보스 체력 막대
+    const bw = 56, bx = e.x - bw / 2, by = e.y - 46;
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 9);
+    if (e.maxHp > 8) { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(bx, by, bw, 5); ctx.fillStyle = '#ef4444'; ctx.fillRect(bx, by, bw * e.hp / e.maxHp, 5); }
+    else for (let i = 0; i < e.maxHp; i++) { ctx.fillStyle = i < e.hp ? '#ef4444' : 'rgba(255,255,255,.15)'; ctx.fillRect(bx + i * bw / e.maxHp, by, bw / e.maxHp - 2, 5); }
+  }
+}
+function drawUfo(u) {
+  const now = performance.now() / 1000;
+  ctx.save(); ctx.translate(u.x, u.y);
+  const g = ctx.createRadialGradient(0, 4, 2, 0, 4, 40); g.addColorStop(0, 'rgba(160,255,200,.35)'); g.addColorStop(1, 'rgba(160,255,200,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 4, 40, 0, 6.28); ctx.fill();
+  ctx.fillStyle = 'rgba(125,211,252,.85)'; ctx.beginPath(); ctx.ellipse(0, -4, 10, 9, 0, Math.PI, 0); ctx.fill();   // 돔
+  ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.ellipse(0, 0, 24, 7, 0, 0, 6.28); ctx.fill();                       // 원반
+  ctx.fillStyle = '#4b5563'; ctx.beginPath(); ctx.ellipse(0, 2, 16, 3.5, 0, 0, Math.PI); ctx.fill();
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = Math.sin(now * 10 + i * 1.3) > 0 ? '#a7f3d0' : '#065f46'; ctx.beginPath(); ctx.arc(-16 + i * 8, 1, 1.8, 0, 6.28); ctx.fill(); }
+  ctx.restore();
+  ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#a7f3d0'; ctx.fillText('🔱 🎆 🔫', u.x, u.y - 16);
+}
+
+// 경광등: 빙글 도는 붉은 빛줄기 + 깜박이는 돔
+function drawBeacon(x, y, t) {
+  ctx.save();
+  const a = t * 7, R = 95;
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, 'rgba(255,60,40,.6)'); g.addColorStop(1, 'rgba(255,60,40,0)');
+  ctx.fillStyle = g;
+  for (const off of [0, Math.PI]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, a + off - 0.35, a + off + 0.35); ctx.closePath(); ctx.fill(); }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#374151'; ctx.fillRect(x - 15, y + 6, 30, 7);
+  ctx.shadowColor = '#ff3b30'; ctx.shadowBlur = 22;
+  ctx.fillStyle = Math.sin(t * 14) > 0 ? '#ff3b30' : '#991b1b';
+  ctx.beginPath(); ctx.arc(x, y + 6, 13, Math.PI, 0); ctx.fill();
+  ctx.restore();
+}
+// 단계 시작 표시: 화면 가운데 'N단계'가 크게 튀어나왔다가 사라짐 (1.5초, 특수 단계는 경고등과 함께 2.5초)
+function drawStageIntro() {
+  const p = 1 - introT / introMax;                                  // 0 → 1
+  const special = isSpecial(level + 1), now = performance.now() / 1000;
+  const a = Math.min(1, p / 0.12, introT / 0.3);                    // 빠르게 나타났다가 마지막 0.3초에 사라짐
+  const sc = p < 0.18 ? 1.6 - 0.6 * (p / 0.18) : 1;                 // 크게 나타나며 제자리로
+  const cy = GROUND * 0.47;
+  ctx.save(); ctx.globalAlpha = a;
+  const band = ctx.createLinearGradient(0, 0, W, 0);                // 가로 띠
+  const bc = special ? '60,4,8' : '5,8,25';
+  band.addColorStop(0, `rgba(${bc},0)`); band.addColorStop(0.5, `rgba(${bc},.8)`); band.addColorStop(1, `rgba(${bc},0)`);
+  ctx.fillStyle = band; ctx.fillRect(0, cy - 70, W, stageMG ? 200 : 125);
+  if (special) {                                                    // 특수 단계: 붉게 깜박이는 화면 테두리 + 양옆 경광등
+    const on = Math.sin(now * 14) > 0;
+    ctx.strokeStyle = on ? 'rgba(255,40,40,.9)' : 'rgba(255,40,40,.25)'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, W - 10, H - 10);
+    drawBeacon(W / 2 - 165, cy - 14, now); drawBeacon(W / 2 + 165, cy - 14, now + 0.5);
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.save(); ctx.translate(W / 2, cy - 8); ctx.scale(sc, sc);
+  ctx.font = 'bold 76px sans-serif';
+  const tg = ctx.createLinearGradient(-120, -40, 120, 40);
+  tg.addColorStop(0, '#7dd3fc'); tg.addColorStop(0.5, '#ffffff'); tg.addColorStop(1, '#c4b5fd');
+  ctx.shadowColor = 'rgba(125,211,252,.9)'; ctx.shadowBlur = 24;
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(`${level + 1}단계`, 0, 0);
+  ctx.fillStyle = tg; ctx.fillText(`${level + 1}단계`, 0, 0);
+  ctx.restore();
+  ctx.font = 'bold 19px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.fillStyle = special ? '#f87171' : '#fde047';
+  const sub = special ? `⚠ 경고! 특수 단계 · 보스 출현 · 미사일 ${missilesLeft()}발` : `미사일 ${missilesLeft()}발 · ${waveTotal}웨이브`;
+  ctx.strokeText(sub, W / 2, cy + 40); ctx.fillText(sub, W / 2, cy + 40);
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(W / 2 - 80, cy + 58, 160, 3);   // 남은 시간 막대
+  ctx.fillStyle = '#7dd3fc'; ctx.fillRect(W / 2 - 80, cy + 58, 160 * (1 - p), 3);
+  if (stageMG) {                                     // 특수 단계: 포대가 기관총으로 바뀌었음을 알림
+    const blink = Math.sin(now * 8) > -0.3;
+    ctx.font = 'bold 20px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = blink ? '#fdba74' : '#fb923c';
+    const t1 = '🔫 포대가 발칸포로 바뀌었어요!', t2 = '꾹 누르면 연사 · 실탄 무제한';
+    ctx.strokeText(t1, W / 2, cy + 92); ctx.fillText(t1, W / 2, cy + 92);
+    ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#fde68a';
+    ctx.strokeText(t2, W / 2, cy + 116); ctx.fillText(t2, W / 2, cy + 116);
+  }
+  ctx.restore(); ctx.textBaseline = 'alphabetic';
+}
+
+// 아이템: 낙하산에 매달린 색 캡슐 + 아이콘, 반짝이는 테두리
+function drawItem(it) {
+  const T = ITEM_TYPES[it.type], x = it.x, y = it.y, sw = Math.sin(it.t * 2 + it.ph) * 0.15;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(sw);
+  ctx.fillStyle = 'rgba(240,240,255,.85)';                              // 낙하산
+  ctx.beginPath(); ctx.arc(0, -30, 18, Math.PI, 0); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(240,240,255,.6)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-18, -30); ctx.lineTo(-8, -12); ctx.moveTo(18, -30); ctx.lineTo(8, -12); ctx.moveTo(0, -30); ctx.lineTo(0, -12); ctx.stroke();
+  const pulse = 0.6 + 0.4 * Math.sin(it.t * 8);
+  ctx.shadowColor = T.color; ctx.shadowBlur = 12 * pulse;
+  ctx.fillStyle = T.color; ctx.beginPath(); ctx.roundRect(-13, -13, 26, 26, 7); ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = `rgba(255,255,255,${pulse})`; ctx.lineWidth = 2; ctx.stroke();
+  ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(T.icon, 0, 1);
+  ctx.restore(); ctx.textBaseline = 'alphabetic';
+}
+
+function draw(time) {
+  ctx.save();
+  if (shake > 0) ctx.translate(rand(-1, 1) * 14 * shake, rand(-1, 1) * 14 * shake);
+  drawSky(time);
+  for (const b of buildings) {
+    drawBuilding(b);
+    if (b.blinkT > 0 && Math.floor((BLINK_TIME - b.blinkT) / 0.15) % 2 === 0) {   // 회복 깜박임: 흰 빛으로 덮음
+      ctx.fillStyle = 'rgba(220,255,230,.85)'; ctx.fillRect(b.x - 2, bTop(b) - 2, b.w + 4, GROUND - bTop(b) + 2);
+    }
+  }
+  // 지면
+  ctx.fillStyle = '#1b1f2e'; ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20);
+  ctx.fillStyle = '#2d3348'; ctx.fillRect(-20, GROUND, W + 40, 4);
+  drawSite();
+
+  for (const p of particles) {
+    const a = Math.max(0, p.life / p.max);
+    ctx.fillStyle = `rgba(${p.color},${p.smoke ? a * 0.45 : a})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 6.28); ctx.fill();
+  }
+  for (const m of interceptors) {
+    if (m.mg) { drawTrail(m.trail.slice(-8), m.color || '255,220,120', m.pellet ? 2.5 : 1.5); ctx.fillStyle = m.pellet ? '#fed7aa' : '#fff7cc'; ctx.beginPath(); ctx.arc(m.x, m.y, m.pellet ? 3 : 2, 0, 6.28); ctx.fill(); continue; }   // 발칸포 탄·확산탄: 짧은 예광탄
+    drawTrail(m.trail, m.charged ? '255,170,60' : m.auto ? '167,243,208' : '125,211,252', m.charged ? 3.5 : 2);
+    ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(m.x, m.y, 3, 0, 6.28); ctx.fill();
+    // 조준 표시
+    ctx.strokeStyle = 'rgba(125,211,252,.7)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(m.tx - 6, m.ty - 6); ctx.lineTo(m.tx + 6, m.ty + 6); ctx.moveTo(m.tx + 6, m.ty - 6); ctx.lineTo(m.tx - 6, m.ty + 6); ctx.stroke();
+  }
+  for (const p of planes) drawPlane(p);
+  if (ufo) drawUfo(ufo);
+
+  for (const e of enemies) drawEnemy(e);
+  for (const r of rings) {                         // 요격 충격파 고리
+    const k = r.t / r.life;
+    ctx.strokeStyle = `rgba(${r.color},${(1 - k) * 0.9})`; ctx.lineWidth = 3 * (1 - k) + 0.5;
+    ctx.beginPath(); ctx.arc(r.x, r.y, 6 + r.max * Math.sqrt(k), 0, 6.28); ctx.stroke();
+  }
+  for (const bl of blasts) {
+    const a = 1 - Math.max(0, (bl.t - 0.25) / (BLAST_LIFE - 0.25));
+    const g = ctx.createRadialGradient(bl.x, bl.y, 0, bl.x, bl.y, bl.r || 1);
+    const c = bl.color || '255,200,90';
+    g.addColorStop(0, `rgba(255,255,240,${a})`); g.addColorStop(0.4, `rgba(${c},${a * 0.9})`); g.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bl.x, bl.y, bl.r, 0, 6.28); ctx.fill();
+  }
+  for (const it of items) drawItem(it);
+  // 차지샷: 누르고 있는 동안 폭발 크기 미리보기 (0.5초 차면 주황 '차지!')
+  if (state === 'play' && !mgOn()) for (const pr of presses.values()) {
+    const held = (performance.now() - pr.t0) / 1000;
+    if (held < 0.12) continue;
+    const k = Math.min(1, held / CHARGE_TIME), R = curInterceptR() * CHARGE_MULT, ok = ammo >= CHARGE_COST;
+    ctx.strokeStyle = !ok ? 'rgba(148,163,184,.6)' : k >= 1 ? 'rgba(255,170,60,.95)' : 'rgba(255,200,120,.6)'; ctx.lineWidth = k >= 1 ? 3 : 2;
+    ctx.setLineDash(k >= 1 ? [] : [5, 5]); ctx.beginPath(); ctx.arc(pr.x, pr.y, Math.max(6, R * k), 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
+    if (k >= 1) {
+      ctx.fillStyle = ok ? 'rgba(255,170,60,.15)' : 'rgba(148,163,184,.1)'; ctx.fill();
+      ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = ok ? '#fdba74' : '#94a3b8';
+      ctx.fillText(ok ? `차지! (탄약 ${CHARGE_COST})` : '탄약 부족', pr.x, pr.y - R - 8);
+    }
+  }
+  // 슬로우 타임: 화면에 푸른 기운
+  if (slowT > 0) { ctx.fillStyle = `rgba(120,140,255,${0.12 * Math.min(1, slowT)})`; ctx.fillRect(0, 0, W, GROUND); }
+  ctx.textAlign = 'center';
+  // 콤보·아이템 효과 표시 (화면 위쪽 가운데)
+  const status = [];
+  if (state !== 'menu' && waveTotal > 1) status.push(`🌊 ${waveNo}/${waveTotal}`);
+  if (combo >= 2) status.push(`🔥 ${combo} COMBO${comboMult(combo) > 1 ? ' ×' + comboMult(combo) : ''}`);
+  if (bigT > 0) status.push(`💥 요격범위+15% ${bigT.toFixed(1)}s`);
+  if (slowT > 0) status.push(`⏳ 감속 ${slowT.toFixed(1)}s`);
+  if (stageMG) status.push('🔫 발칸포 · 실탄 무제한');
+  else if (mgT > 0) status.push(`🔫 발칸포 ${mgT.toFixed(1)}s · 꾹 누르세요`);
+  if (spreadLeft > 0) status.push(`🔱 확산탄 ${spreadLeft}`);
+  if (fwLeft > 0) status.push(`🎆 폭죽탄 ${fwLeft}`);
+  if (mgT > 0 && !stageMG && waveBreak > 0) status.push('⏸ 쉬는 동안 발칸포 시간 멈춤');
+  if (status.length && state !== 'menu') {
+    ctx.font = 'bold 16px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.8)';
+    ctx.fillStyle = comboMult(combo) > 1 ? '#fb923c' : '#fde047';
+    const s = status.join('   '); ctx.strokeText(s, W / 2, 62); ctx.fillText(s, W / 2, 62);
+  }
+  for (const p of popups) {
+    ctx.globalAlpha = p.fade ? Math.min(1, p.t / 1.2) : Math.min(1, p.t);   // fade: 처음부터 서서히 사라짐
+    ctx.font = p.big ? 'bold 24px sans-serif' : 'bold 17px sans-serif';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(p.txt, p.x, p.y);
+    ctx.fillStyle = p.combo ? '#fb923c' : p.purple ? '#e9a8ff' : p.red ? '#f87171' : p.big ? '#fde047' : '#a5f3fc'; ctx.fillText(p.txt, p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
+  if (introT > 0 && state !== 'menu') drawStageIntro();
+  ctx.restore();
+  if (flash > 0) { ctx.fillStyle = `rgba(255,80,40,${flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// ───────────────────────── 흐름 / 입력 ─────────────────────────
+// 휴대폰: 시작할 때 전체화면 + 가로 고정 시도 (지원하지 않는 브라우저는 그냥 넘어감)
+function goFullscreen() {
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock(portrait ? 'portrait' : 'landscape').catch(() => {})).catch(() => {});
+  } catch (e) {}
+}
+function start() {
+  goFullscreen();
+  Snd.init(); Snd.tempo = MUSIC_BASE_TEMPO; Snd.startMusic();
+  reset(); state = 'play';
+  $('pauseBtn').classList.remove('hidden2'); $('pauseBtn').textContent = '⏸';
+  ['startCard', 'overCard', 'pauseCard', 'clearCard', 'shopCard'].forEach(id => $(id).classList.add('hidden'));
+  $('overlay').classList.add('hidden');
+}
+function gameOver() {
+  if (state !== 'play') return;
+  state = 'over';
+  $('pauseBtn').classList.add('hidden2');
+  Snd.stopMusic(); Snd.gameOver();
+  const isBest = score > best;
+  if (isBest) { best = score; try { localStorage.setItem('cityDefenseBest', best); } catch (e) {} }
+  $('overReason').textContent = site.tgt.hp === 0 ? '포탑파괴됨' : '건물 완전 파괴됨';   // 끝난 이유
+  $('finalScore').textContent = score;
+  $('finalKills').textContent = kills;
+  $('finalAcc').textContent = gameShots ? Math.round(gameHits / gameShots * 100) : 0;
+  $('finalStage').textContent = level + 1;
+  $('startCard').classList.add('hidden'); $('overCard').classList.remove('hidden');
+  $('overlay').classList.remove('hidden');
+}
+$('startBtn').onclick = start;
+$('retryBtn').onclick = start;
+// 처음으로: 시작 화면으로 돌아감
+$('homeBtn').onclick = () => {
+  state = 'menu';
+  $('overCard').classList.add('hidden'); $('startCard').classList.remove('hidden');
+  $('overlay').classList.remove('hidden');
+};
+$('nextBtn').onclick = afterClear;
+$('muteBtn').onclick = () => { Snd.setMuted(!Snd.muted); $('muteBtn').textContent = Snd.muted ? '🔇' : '🔊'; };
+// 일시정지: 게임 진행과 소리를 멈추고 카드 표시 → 계속하기로 이어서
+function pauseGame() {
+  if (state !== 'play') return;
+  state = 'paused';
+  if (Snd.ac) Snd.ac.suspend();
+  $('pauseBtn').textContent = '▶';
+  $('pauseCard').classList.remove('hidden'); $('overlay').classList.remove('hidden');
+}
+function resumeGame() {
+  if (state !== 'paused') return;
+  state = 'play';
+  if (Snd.ac && !document.hidden) Snd.ac.resume();
+  $('pauseBtn').textContent = '⏸';
+  $('pauseCard').classList.add('hidden'); $('overlay').classList.add('hidden');
+  if (over) setTimeout(gameOver, 400);   // 정지 중에 마지막 건물이 무너졌던 경우
+}
+$('pauseBtn').onclick = () => state === 'paused' ? resumeGame() : pauseGame();
+$('resumeBtn').onclick = resumeGame;
+addEventListener('keydown', e => {
+  if (e.key === 'm' || e.key === 'M') $('muteBtn').click();
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { state === 'paused' ? resumeGame() : pauseGame(); return; }
+  if (e.key === 'Enter' || e.key === ' ') {
+    if (state === 'paused') resumeGame();
+    else if (state === 'clear') afterClear();
+    else if (state === 'shop') return;                 // 상점에서는 직접 골라야 함
+    else if (state !== 'play') start();
+  }
+});
+const toGame = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const [px, py] = toGame(e), touch = e.pointerType === 'touch';
+  if (state === 'play' && tryCollectItem(px, py, touch)) return;   // 아이템을 누르면 획득 (발사 안 함)
+  if (state !== 'play' || introT > 0) return;
+  presses.set(e.pointerId, { x: px, y: py, t0: performance.now(), touch });
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener('pointermove', e => { const pr = presses.get(e.pointerId); if (pr) [pr.x, pr.y] = toGame(e); });
+cv.addEventListener('pointerup', e => {
+  const pr = presses.get(e.pointerId); if (!pr) return;
+  presses.delete(e.pointerId);
+  if (mgOn()) return;                                // 기관총 중에는 누르는 동안 이미 연사됨
+  fire(pr.x, pr.y, pr.touch, performance.now() - pr.t0 >= CHARGE_TIME * 1000);
+});
+cv.addEventListener('pointercancel', e => presses.delete(e.pointerId));
+// 터치 시 확대·스크롤·길게 누르기 메뉴 방지
+cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+// 앱 전환·화면 꺼짐 시 소리 멈춤
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseGame();   // 다른 앱으로 넘어가면 자동 일시정지
+  if (!Snd.ac) return;
+  if (document.hidden) Snd.ac.suspend(); else if (state !== 'paused') Snd.ac.resume();
+});
+
+reset();
+// 테스트용 (주소 뒤에 ?debug 를 붙였을 때만): 상태 확인, 웨이브 비우기, 항공기 소환
+if (new URLSearchParams(location.search).has('debug')) window.__dbg = {
+  s: () => ({ state, level: level + 1, ammo, stageShots, stageHits, enemies: enemies.length, bombs: enemies.filter(e => e.kind === 'bomb').length, hp: buildings.map(b => b.hp) }),
+  endWave: () => { waveQueue.length = 0; pendingWaves = []; },
+  plane: i => spawnPlane(PLANE_TYPES[i]),
+  fireAt: (x, y) => fire(x, y),
+  ev: s => eval(s),   // 테스트용: 게임 내부 값 확인·설정
+  aim: () => { const e = enemies[0]; if (e) fire(e.x, e.y); },
+  planes: () => planes.map(p => ({ x: p.x, y: p.y, prop: !!p.T.prop })),
+  pause: on => { state = on ? 'paused' : 'play'; },
+  combo: () => ({ combo, points, interceptR, bigT, slowT, items: items.map(i => [i.type, Math.round(i.x), Math.round(i.y)]) }),
+  dropItem: (type) => { items.push({ type, x: W / 2, y: 120, t: 0, ph: 0 }); },
+  collect: (x, y) => tryCollectItem(x, y, false),
+  addPts: n => { points += n; },
+  turnHeights: () => enemies.filter(e => e.kind === 'turn').map(e => Math.round((1 - e.turnY / GROUND) * 100)),
+  site: () => ({ hp: site.tgt.hp, exposed: targets().includes(site.tgt) }),
+  leaveOne: () => { buildings.forEach((b, i) => { if (i) b.hp = 0; else b.hp = b.maxHp = 99; }); },
+  spawn: kind => { const alive = targets(); enemies.push(makeEnemy(kind, rand(100, W - 100), -10, alive)); },
+  enemyPos: () => enemies.map(e => [e.kind, Math.round(e.x), Math.round(e.y)]),
+  timers: () => planeTimers.map(t => Math.round(t * 10) / 10),
+  step: n => { for (let i = 0; i < n && state === 'play'; i++) { update(0.05); updateFx(0.05); } },
+  every: () => PLANE_TYPES.map(T => Math.round(planeCfg(T).every * 10) / 10),
+  cfg: st => { const l = level; level = st - 1; const r = { wave: waveCounts(st), interval: spawnInterval(), planes: PLANE_TYPES.map(planeCfg) }; level = l; return r; },
+};
+function loop(now) {
+  const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+  if (state === 'play') { update(dt); for (const b of buildings) if (b.blinkT > 0) b.blinkT -= dt; }
+  updateFx(dt);
+  draw(now / 1000);
+  $('score').textContent = score;
+  $('left').textContent = missilesLeft();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+// 앱용 사이트에서만: 오프라인 실행을 위한 서비스 워커 등록 (sw.js가 없는 곳에서는 조용히 실패)
+if ('serviceWorker' in navigator && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
