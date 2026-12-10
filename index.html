@@ -149,7 +149,7 @@
         </div>
         <div class="rules">
           <div class="rule" style="--c:#fb923c"><b>🔥 콤보</b><span>요격탄으로 미사일 연속 명중 · 빗나가면 리셋<br>5콤보 탄약 +5 · 7콤보 🔫 발칸포 12초</span></div>
-          <div class="rule" style="--c:#38bdf8"><b>🎁 아이템</b><span>UFO를 격추하면 낙하산 투하 · 터치로 획득<br>🔱 확산탄 5발 · 🎆 폭죽탄 5발 · 🔫 발칸포 10초</span></div>
+          <div class="rule" style="--c:#38bdf8"><b>🎁 아이템</b><span>UFO를 격추하면 낙하산 투하 · 쏴서 맞히거나 터치로 획득<br>🔱 확산탄 5발 · 🎆 폭죽탄 10발 · 🔫 발칸포 10초</span></div>
           <div class="rule" style="--c:#a3e635"><b>🚀 탄약</b><span>70발로 시작해 다음 단계로 이어짐<br>✈ 격추하면 충전 · 소형 +3~6 · 중형 +15~50</span></div>
           <div class="rule" style="--c:#fde047"><b>🛠 보급</b><span>단계가 끝날 때마다 하나 선택<br>건물 회복 2칸 · 실탄 +30 · 요격범위 +2</span></div>
           <div class="rule" style="--c:#fdba74"><b>🎯 조작</b><span>꾹 눌렀다 떼면 차지샷 (탄약 3, 큰 폭발)<br>한 발로 여러 개 → 탄약 환급 · 동시 3발</span></div>
@@ -313,7 +313,7 @@ const WAVES = 3, WAVE_SPLIT = [0.3, 0.3], WAVE_BREAK = 2.5, LAST_WAVE_FAST = 0.7
 const BOSS_MG_DMG = 0.5;   // 발칸포 탄 1발이 보스에 주는 피해
 const BOSS_HP = 15,BOSS_PTS = 10, BOSS_AMMO = 10, BOSS_SUBS = 5;
 const SUB_DRAG = 3.5, SUB_IMMUNE = 0.6;   // 보스 자탄: 가로 공기저항(클수록 처음에 빨리 퍼짐) / 퍼지는 동안 요격 안 되는 시간(초)
-const UFO_FROM = 3, UFO_EVERY = [18, 30], UFO_PTS = 10, UFO_MG_TIME = 10;   // UFO: 3단계부터 18~30초마다 지나감. 격추하면 확산탄 5 / 폭죽탄 5 / 발칸포 10초 중 무작위 투하
+const UFO_FROM = 3, UFO_EVERY = [18, 30], UFO_PTS = 10, UFO_MG_TIME = 10;   // UFO: 3단계부터 18~30초마다 지나감. 격추하면 확산탄 5 / 폭죽탄 10 / 발칸포 10초 중 무작위 투하
 const GOLD_CHANCE = 0.07, GOLD_PTS = 5, GOLD_AMMO = 5;     // 황금 미사일: 일반·고속 미사일 중 7%
 const STAGE_INTRO = 1.5, STAGE_INTRO_SPECIAL = 2.5;   // 단계 시작 표시 시간(초) — 이 동안은 게임이 멈춰 있음
 let introT = 0, introMax = STAGE_INTRO;
@@ -329,8 +329,8 @@ const ITEM_AMMO = 5;                     // 탄약 아이템: +5발
 const BIG_BLAST_MULT = 1;                // (요격범위 아이템은 없어짐)
 const SLOW_FACTOR = 0.2;                 // (감속 아이템은 없어짐 — slowT는 항상 0)
 // 폭죽탄: 조준점에서 일반 요격 폭발 + 360도 사방으로 자탄 12발. 자탄 요격범위 15, 안 맞으면 계속 날아감
-const FW_SHOTS = 5, FW_N = 12, FW_R = 15, FW_SPEED = 0.9;
-let fwLeft = 0;
+const FW_SHOTS = 10, FW_N = 24,FW_R = 15, FW_SPEED = 0.9;
+let fwLeft = 0, lastSpecial = '';   // lastSpecial: 마지막에 먹은 특수탄 ('spread' / 'fw')
 const ITEM_TYPES = {
   ammo:   { icon: '🚀', color: '#38bdf8', name: `탄약 +${ITEM_AMMO}` },
   spread: { icon: '🔱', color: '#f97316', name: `확산탄 ${SPREAD_SHOTS}발` },
@@ -399,7 +399,12 @@ addEventListener('resize', onViewChange); addEventListener('orientationchange', 
 if (window.visualViewport) visualViewport.addEventListener('resize', onViewChange);
 
 // ───────────────────────── 사운드 (Web Audio로 직접 합성) ─────────────────────────
-const HYPER_VOL = 1.15;                 // 초고속 미사일 등장음 크기 (15% 크게)
+const VULCAN_VOL = 0.6, VULCAN_LOOP = [0.02, 1.15];   // 발칸포 효과음 크기 / 반복 구간(초)
+const ITEM_VOL = 0.22;                                   // 아이템 획득 효과음 크기
+const ITEM_HIT_R = 14;                                   // 아이템 맞히는 판정 크기 (폭발 반경에 더해짐)
+const SHOT_VOL = 0.22, SHOT_SKIP = 0.14;          // 포대 사격 효과음 크기 / 앞 무음 건너뛰기(초)
+const BOOM_VOL = 0.2, BOOM_MAX_VOICES = 5;         // 요격 폭발 효과음 크기 / 동시에 겹치는 최대 개수
+const HYPER_VOL = 1.15;                // 초고속 미사일 등장음 크기 (15% 크게)
 const MUSIC_BASE_TEMPO = 112;           // 1단계 배경음악 빠르기(BPM)
 const Snd = {
   ac: null, master: null, sfx: null, music: null, noise: null, muted: false,
@@ -408,54 +413,45 @@ const Snd = {
     if (this.ac) { this.ac.resume(); return; }
     const ac = this.ac = new (window.AudioContext || window.webkitAudioContext)();
     this.master = ac.createGain(); this.master.gain.value = this.muted ? 0 : 0.8; this.master.connect(ac.destination);
-    // 효과음 → 컴프레서(펀치감·음량 고르게) → 마스터. 폭발은 리버브(야외 메아리)로도 보냄
-    this.comp = ac.createDynamicsCompressor();
-    this.comp.threshold.value = -20; this.comp.knee.value = 12; this.comp.ratio.value = 4; this.comp.attack.value = 0.003; this.comp.release.value = 0.25;
-    this.comp.connect(this.master);
-    this.sfx = ac.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.comp);
+    this.sfx = ac.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
     this.music = ac.createGain(); this.music.gain.value = 0.32; this.music.connect(this.master);
     const len = ac.sampleRate * 1.5, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
-    // 갈색 잡음: 저음이 많은 "우르르" 소리 (폭발 몸통용)
-    const bb = ac.createBuffer(1, len, ac.sampleRate), bd = bb.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; }
-    this.brown = bb;
-    // 리버브: 1.8초 동안 잦아드는 잡음 임펄스 (스테레오)
-    const ir = ac.createBuffer(2, ac.sampleRate * 1.8, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3.2); }
-    this.verb = ac.createConvolver(); this.verb.buffer = ir;
-    this.verbIn = ac.createGain(); this.verbIn.gain.value = 0.5;
-    this.verbIn.connect(this.verb).connect(this.comp);
-    // 디스토션: 폭발에 거친 질감
-    this.drive = ac.createWaveShaper();
-    const curve = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 3) / Math.tanh(3); }
-    this.drive.curve = curve; this.drive.connect(this.sfx);
+    // 발칸포 효과음 파일 (기관단총 연사 녹음, 반복 재생용). 없으면 예전 합성음 사용
+    const load = (file, key) => fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+      .then(ab => ac.decodeAudioData(ab)).then(b => { this[key] = b; }).catch(() => {});
+    load('vulcan.mp3', 'vulcanBuf');
+    load('boom.mp3', 'boomBuf');   // 요격 폭발 효과음 파일 (없으면 예전 합성음)
+    load('shot.mp3', 'shotBuf');   // 포대 사격 효과음 파일 (없으면 예전 합성음)
+    load('item.mp3', 'itemBuf');   // 아이템 획득 효과음 파일 (없으면 예전 합성음)
+    this.boomVoices = 0;
   },
-  // 폭발 1개: size 0.3(작은 펑) ~ 1.5(건물 붕괴급 쾅). 순간 파열음 + 저음 쿵 + 우르르 몸통 + 파편 + 메아리
-  boom(size, t0) {
-    if (!this.ac) return;
-    const ac = this.ac, t = t0 ?? ac.currentTime, s = size, dur = 0.35 + 0.65 * s, pr = 0.9 + Math.random() * 0.2;
-    // ① 파열음: 아주 짧고 날카로운 "팍"
-    this.noiseBurst('highpass', 2500 * pr, 1200, 0.7, t, 0.03 + 0.02 * s, 0.45 * Math.min(1.2, s));
-    // ② 저음 쿵: 배를 울리는 낮은 음이 빠르게 떨어짐
-    const o = ac.createOscillator(), og = ac.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(120 * pr, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.25 + 0.3 * s);
-    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.9 * Math.min(1.3, s), t + 0.006); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.3 + 0.4 * s);
-    o.connect(og).connect(this.sfx); o.start(t); o.stop(t + 0.75 + 0.4 * s);
-    // ③ 몸통: 갈색 잡음 → 점점 어두워지는 필터 → 디스토션 (+ 메아리)
-    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    n.buffer = this.brown; f.type = 'lowpass'; f.Q.value = 0.8;
-    f.frequency.setValueAtTime(1800 * pr + 900 * s, t); f.frequency.exponentialRampToValueAtTime(90, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.1 * Math.min(1.3, s), t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    n.connect(f).connect(g); g.connect(this.drive);
-    const send = ac.createGain(); send.gain.value = 0.35 + 0.25 * s; g.connect(send).connect(this.verbIn);
-    n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.05);
-    // ④ 파편: 흩어지며 떨어지는 작은 타닥 소리
-    const bits = Math.round(2 + 4 * s);
-    for (let i = 0; i < bits; i++) this.noiseBurst('bandpass', 2500 + Math.random() * 3000, 1500, 3, t + 0.06 + Math.random() * 0.35 * (0.5 + s), 0.03, 0.05 + 0.05 * s);
+  // 폭발 효과음 파일 재생: vol 크기, rate 빠르기(1보다 작으면 더 낮고 묵직). 동시에 너무 많이 겹치지 않게 제한
+  playBoom(vol, rate) {
+    if (this.boomVoices >= BOOM_MAX_VOICES) return null;
+    const ac = this.ac, t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = this.boomBuf; s.playbackRate.value = rate * (0.94 + Math.random() * 0.12);   // 매번 살짝 다르게
+    g.gain.value = vol * BOOM_VOL / (1 + 0.45 * this.boomVoices);   // 이미 울리는 폭발이 많을수록 작게 (겹쳐도 찢어지지 않게)
+    s.connect(g).connect(this.sfx); s.start(t);
+    this.boomVoices++; s.onended = () => this.boomVoices--;
+    return { g, t };
+  },
+  // 발칸포 연사음: 누르고 있는 동안 반복 재생, 떼면 바로 멈춤 (매 프레임 호출)
+  vulcan(on) {
+    if (!this.ac || !this.vulcanBuf) return;
+    const ac = this.ac, t = ac.currentTime;
+    if (on && !this.vSrc) {
+      const s = ac.createBufferSource(), g = ac.createGain();
+      s.buffer = this.vulcanBuf; s.loop = true; s.loopStart = VULCAN_LOOP[0]; s.loopEnd = VULCAN_LOOP[1];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(VULCAN_VOL, t + 0.01);
+      s.connect(g).connect(this.sfx); s.start(t, VULCAN_LOOP[0]);
+      this.vSrc = s; this.vGain = g;
+    } else if (!on && this.vSrc) {
+      this.vGain.gain.cancelScheduledValues(t); this.vGain.gain.setValueAtTime(this.vGain.gain.value, t);
+      this.vGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);   // 떼면 0.06초 만에 잦아듦
+      this.vSrc.stop(t + 0.08); this.vSrc = null;
+    }
   },
   setMuted(m) {
     this.muted = m;
@@ -481,29 +477,32 @@ const Snd = {
     s.connect(f).connect(g).connect(dest || this.sfx); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   },
   // 효과음
-  // 요격 미사일 발사: 포대가 "퉁" 밀어내는 반동 + 로켓 모터가 "슈우우욱" 멀어짐 + 점화 지글거림
-  launch() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
-    if (t - (this.lastLaunch || 0) < 0.04) return; this.lastLaunch = t;
-    this.osc('sine', 150, 48, t, 0.16, 0.65);                                       // 퉁 (반동)
-    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();   // 슈우욱 (로켓 모터)
-    n.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 0.9;
-    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.08); f.frequency.exponentialRampToValueAtTime(700, t + 0.6);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-    n.connect(f).connect(g).connect(this.sfx);
-    const send = ac.createGain(); send.gain.value = 0.25; g.connect(send).connect(this.verbIn);
-    n.start(t, Math.random()); n.stop(t + 0.65);
-    this.noiseBurst('highpass', 7000, 4000, 0.7, t, 0.12, 0.12); },                // 점화 지글
-  explode(big) { this.boom(big ? 1.2 : 0.7); },
+  launch() { if (!this.ac) return; const t = this.ac.currentTime;
+    if (this.shotBuf) {                       // 효과음 파일: 앞의 무음 0.075초를 건너뛰고 0.6초만 재생
+      if (t - (this.lastShot || -1) < 0.04) return; this.lastShot = t;
+      const s = this.ac.createBufferSource(), g = this.ac.createGain();
+      s.buffer = this.shotBuf; s.playbackRate.value = 0.97 + Math.random() * 0.06;
+      g.gain.setValueAtTime(SHOT_VOL, t); g.gain.setValueAtTime(SHOT_VOL, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      s.connect(g).connect(this.sfx); s.start(t, SHOT_SKIP); s.stop(t + 0.62);
+      return;
+    }
+    this.noiseBurst('bandpass', 700, 3200, 1.2, t, 0.35, 0.35);
+    this.osc('sawtooth', 180, 900, t, 0.25, 0.08); },
+  explode(big) { if (!this.ac) return; const t = this.ac.currentTime;
+    if (this.boomBuf) {                       // 효과음 파일: 큰 폭발은 크고 낮게, 요격탄 공중 폭발은 작게
+      const v = this.playBoom(big ? 1 : 0.45, big ? 0.85 : 1);
+      if (!big && v) this.lastAir = v;          // 바로 뒤에 격추되면 이 소리를 키움 (같은 소리 두 번 겹치지 않게)
+      return;
+    }
+    this.noiseBurst('lowpass', big ? 1800 : 2600, 80, 0.7, t, big ? 1.1 : 0.6, big ? 0.9 : 0.55);
+    this.osc('sine', big ? 110 : 160, 35, t, big ? 0.8 : 0.4, big ? 0.7 : 0.35); },
   hitBuilding() { if (!this.ac) return; const t = this.ac.currentTime;
-    this.boom(1.35);
-    this.noiseBurst('lowpass', 700, 80, 0.6, t + 0.12, 0.9, 0.35);                // 무너지는 우르르
-    for (let i = 0; i < 5; i++) this.noiseBurst('bandpass', 1500 + Math.random() * 1500, 600, 2, t + 0.25 + i * 0.09 + Math.random() * 0.05, 0.06, 0.12); },  // 잔해 떨어지는 소리
+    this.explode(true);
+    this.osc('square', 140, 45, t + 0.05, 0.6, 0.12);
+    this.noiseBurst('highpass', 3000, 1500, 0.5, t + 0.15, 0.7, 0.12); },  // 잔해 떨어지는 소리
   collapse() { if (!this.ac) return; const t = this.ac.currentTime;
-    this.boom(1.5);
-    const n = this.ac.createBufferSource(), f = this.ac.createBiquadFilter(), g = this.ac.createGain();
-    n.buffer = this.brown; f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(60, t + 2.2);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
-    n.connect(f).connect(g).connect(this.sfx); n.start(t); n.stop(t + 2.3); },
+    this.noiseBurst('lowpass', 900, 60, 0.5, t, 2.2, 0.8);
+    this.osc('sine', 70, 25, t, 2, 0.6); },
   warn() { if (!this.ac) return; const t = this.ac.currentTime;
     this.osc('square', 1046, 1046, t, 0.09, 0.07); this.osc('square', 784, 784, t + 0.13, 0.09, 0.07); },
   warnMirv() { if (!this.ac) return; const t = this.ac.currentTime;
@@ -612,21 +611,14 @@ const Snd = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
     o.connect(g).connect(this.sfx); o.start(t); o.stop(t + 0.9);
     this.noiseBurst('bandpass', 900, 2200, 2, t, 0.8, 0.12); },
-  // 발칸포 발사: 묵직하게 "두두두" 끊어지는 총성 (낮은 쿵 + 짧은 파열 + 약한 메아리)
-  mgShot() { if (!this.ac) return; const ac = this.ac, t = ac.currentTime;
-    if (t - (this.lastMg || 0) < 0.06) return; this.lastMg = t;
-    this.osc('sine', 110 + Math.random() * 20, 45, t, 0.07, 0.4);
-    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    n.buffer = this.noise; f.type = 'lowpass'; f.Q.value = 0.7;
-    f.frequency.setValueAtTime(3500, t); f.frequency.exponentialRampToValueAtTime(400, t + 0.07);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
-    n.connect(f).connect(g); g.connect(this.drive);
-    const send = ac.createGain(); send.gain.value = 0.15; g.connect(send).connect(this.verbIn);
-    n.start(t, Math.random()); n.stop(t + 0.1); },
-  // 발칸포 탄이 맞았을 때: 작은 "퍽"
+  // 기관총 발사: 짧고 건조한 "탁"
+  mgShot() { if (!this.ac || this.vulcanBuf) return; const t = this.ac.currentTime;   // 효과음 파일이 있으면 그걸로 (vulcan)
+    if (t - (this.lastMg || 0) < 0.05) return; this.lastMg = t;
+    this.noiseBurst('bandpass', 2500, 900, 1.5, t, 0.05, 0.22); this.osc('square', 180, 90, t, 0.04, 0.05); },
+  // 기관총 탄 폭발: 작은 "퍽"
   mgPop() { if (!this.ac) return; const t = this.ac.currentTime;
-    if (t - (this.lastPop || 0) < 0.06) return; this.lastPop = t;
-    this.boom(0.32); },
+    if (t - (this.lastPop || 0) < 0.05) return; this.lastPop = t;
+    this.noiseBurst('lowpass', 1800, 200, 0.8, t, 0.12, 0.18); },
   // 특수 단계 경보: 오르내리는 사이렌
   alarm() { if (!this.ac) return; const t = this.ac.currentTime;
     for (let i = 0; i < 4; i++) { this.osc('sawtooth', 660, 990, t + i * 0.5, 0.25, 0.07); this.osc('sawtooth', 990, 660, t + i * 0.5 + 0.25, 0.25, 0.07); } },
@@ -644,6 +636,12 @@ const Snd = {
   // 아이템 낙하 알림: 반짝 "띠링"
   itemDrop() { if (!this.ac) return; const t = this.ac.currentTime;
     this.osc('sine', 1568, 1568, t, 0.12, 0.07); this.osc('sine', 2093, 2093, t + 0.08, 0.18, 0.06); },
+  // 떨어지는 아이템을 먹었을 때: 효과음 파일 (없으면 종류별 합성음)
+  itemPick(type) { if (!this.ac) return;
+    if (!this.itemBuf) return this.itemGet(type);
+    const t = this.ac.currentTime; if (t - (this.lastItem || -1) < 0.05) return; this.lastItem = t;
+    const s = this.ac.createBufferSource(), g = this.ac.createGain();
+    s.buffer = this.itemBuf; g.gain.value = ITEM_VOL; s.connect(g).connect(this.sfx); s.start(t); },
   // 아이템 획득: 종류별 짧은 효과음
   itemGet(type) { if (!this.ac) return; const t = this.ac.currentTime;
     if (type === 'mg') { for (let i = 0; i < 6; i++) this.osc('square', 300, 120, t + i * 0.05, 0.03, 0.08); }   // 철컥-드르륵
@@ -655,17 +653,35 @@ const Snd = {
   kill(kind) { if (!this.ac) return; const t = this.ac.currentTime;
     if (t - (this.lastKill || 0) < 0.035) return;
     this.lastKill = t;
-    // 모든 미사일은 진짜 폭발음(boom) 바탕에, 종류에 따라 크기·질감만 다르게
-    if (kind === 'normal' || kind === 'warhead' || kind === 'sub') this.boom(0.75);   // 일반·탄두·보스 자탄: 펑!
-    else if (kind === 'fast' || kind === 'hyper') {                                  // 고속·초고속: 더 날카롭게 "콰직!"
-      this.noiseBurst('highpass', 4500, 2000, 0.8, t, 0.06, 0.4);
-      this.boom(0.65);
-    } else if (kind === 'mirv') {                                                    // 다탄두: 묵직한 "콰아앙" + 긴 울림
-      this.boom(1.3);
-      this.noiseBurst('lowpass', 400, 50, 0.7, t + 0.1, 1.3, 0.3);
-    } else if (kind === 'turn' || kind === 'turn2' || kind === 'glide') this.boom(0.85);
-    else if (kind === 'shard' || kind === 'split') this.boom(0.5);                    // 분열 조각: 작은 펑
-    else this.boom(0.7);
+    if (this.boomBuf) {                       // 효과음 파일로 격추음: 종류에 따라 크기·높낮이만 다르게
+      const [vol, rate] = kind === 'mirv' ? [1, 0.8] : kind === 'shard' ? [0.6, 1.25] : kind === 'fast' || kind === 'hyper' ? [0.85, 1.1] : [0.85, 1];
+      const a = this.lastAir;
+      if (a && t - a.t < 0.12) { a.g.gain.setTargetAtTime(vol * BOOM_VOL, t, 0.01); this.lastAir = null; }   // 방금 터진 요격탄 소리를 키움
+      else this.playBoom(vol, rate);
+      return;
+    }
+    if (kind === 'normal' || kind === 'warhead') {   // 일반·탄두: "펑!" 하고 터지는 파열음 + 낮은 쿵
+      this.noiseBurst('bandpass', 2200, 300, 1.2, t, 0.35, 0.5);
+      this.osc('sine', 180, 45, t, 0.35, 0.4);
+      this.noiseBurst('highpass', 4000, 2000, 0.6, t + 0.04, 0.25, 0.12);   // 파편 지글거림
+      return;
+    }
+    if (kind === 'fast' || kind === 'hyper') {   // 고속·초고속: 날카롭게 "탕!" 깨지는 고음 + 짧은 폭발
+      this.noiseBurst('highpass', 5000, 1500, 0.8, t, 0.18, 0.4);
+      this.osc('square', 1800, 600, t, 0.12, 0.07);
+      this.explode(false);
+    } else if (kind === 'mirv') {     // 다탄두: 땅이 울리는 묵직한 "쿠웅" + 낮은 울림
+      this.explode(true);
+      this.osc('sine', 60, 28, t, 1.1, 0.55);
+      this.noiseBurst('lowpass', 500, 60, 0.7, t + 0.08, 1.2, 0.35);
+    } else if (kind === 'turn' || kind === 'turn2') {   // 꺾는 미사일: 금속성 "팅~" 울림 + 폭발
+      this.osc('triangle', 1320, 1240, t, 0.5, 0.09);
+      this.osc('triangle', 1987, 1900, t, 0.35, 0.05);
+      this.explode(false);
+    } else if (kind === 'shard') {    // 분열 조각: 짧고 맑은 "틱-펑"
+      this.osc('sine', 2600, 1800, t, 0.12, 0.06);
+      this.noiseBurst('bandpass', 3000, 800, 1.5, t, 0.18, 0.3);
+    } else this.explode(false);
   },
   refill() { if (!this.ac) return; const t = this.ac.currentTime;
     [523, 659, 784, 1047].forEach((f, i) => this.osc('triangle', f, f, t + 0.15 + i * 0.07, 0.15, 0.14)); },
@@ -983,7 +999,7 @@ function ufoDown(bl) {
   const u = ufo; ufo = null; ufoT = rand(UFO_EVERY[0], UFO_EVERY[1]);
   countHit(bl, false);
   addScore(UFO_PTS);
-  // 확산탄 5발 / 폭죽탄 5발 / 발칸포 10초 중 무작위 낙하산 (특수 단계는 이미 발칸포라 앞의 둘 중에서)
+  // 확산탄 5발 / 폭죽탄 10발 / 발칸포 10초 중 무작위 낙하산 (특수 단계는 이미 발칸포라 앞의 둘 중에서)
   const pool = stageMG ? ['spread', 'fw'] : ['spread', 'fw', 'mg'];
   const type = pool[randInt(0, pool.length - 1)];
   items.push({ type, x: clamp(u.x, 30, W - 30), y: Math.max(60, u.y), t: 0, ph: rand(0, 6) }); Snd.itemDrop();
@@ -1092,8 +1108,10 @@ function splitShards(e, out) {
 
 function fire(px, py, touch, charged) {
   if (state !== 'play' || reload > 0 || introT > 0) return;
-  if (spreadLeft > 0) return fireSpread(px, py, touch);   // 확산탄이 남아 있으면 확산탄 (탄약 안 씀)
-  const fw = fwLeft > 0;                                   // 폭죽탄이 남아 있으면 폭죽탄 (탄약 안 씀)
+  // 확산탄·폭죽탄이 둘 다 남아 있으면 마지막에 먹은 것부터 바로 씀 (탄약 안 씀)
+  const useFw = fwLeft > 0 && (spreadLeft === 0 || lastSpecial === 'fw');
+  if (spreadLeft > 0 && !useFw) return fireSpread(px, py, touch);
+  const fw = useFw;
   if (!fw && ammo <= 0) {                                   // 탄약 없음
     reload = 0.3; ammoFlash = 0.6; Snd.empty();
     popups.push({ x: site.x, y: site.y - 60, t: 0.8, txt: '탄약 없음!', red: true });
@@ -1133,6 +1151,7 @@ function mgHit(m, dt) {
   for (const e of enemies) if (!e.dead && !(e.immune > 0)) test(e.x, e.y, e.kind === 'boss' ? 18 : 9);   // 퍼지는 중인 자탄은 통과
   for (const p of planes) if (!p.dead) test(p.x, p.y, 18 * p.T.size);
   if (ufo) test(ufo.x, ufo.y, 20);
+  for (const it of items) if (!it.dead) test(it.x, it.y, ITEM_HIT_R);   // 아이템에 맞으면 그 자리에서 터져서 획득
   if (best > 1) return false;
   m.x = hx; m.y = hy; return true;
 }
@@ -1142,8 +1161,8 @@ function mgShot(px, py) {
   m.mg = true; m.auto = true; m.r = MG_R; m.color = '255,220,120';
   // 유도: 손가락 근처(MG_HOME_R 이내) 미사일·폭탄이 있으면 그쪽으로 조금씩 휘어 날아감
   let bd = MG_HOME_R;
-  // 보스는 유도 안 함 (S자 기동을 직접 따라가야 함)
-  for (const e of enemies) { if (e.dead || e.immune > 0 || e.kind === 'boss') continue; const dd = Math.hypot(e.x - px, e.y - py); if (dd < bd) { bd = dd; m.hm = e; } }
+  // 보스는 유도 안 함 (S자 기동을 직접 따라가야 함). 특수 단계(무제한 발칸포)는 유도 없이 직선으로만
+  if (!stageMG) for (const e of enemies) { if (e.dead || e.immune > 0 || e.kind === 'boss') continue; const dd = Math.hypot(e.x - px, e.y - py); if (dd < bd) { bd = dd; m.hm = e; } }
   particles.push({ x: m.x, y: m.y, vx: rand(-30, 30), vy: rand(-40, 0), life: 0.15, max: 0.15, size: rand(3, 5), color: '255,220,120', glow: true });
   Snd.mgShot();
 }
@@ -1281,7 +1300,7 @@ function killFx(e) {
   shake = Math.max(shake, big ? 0.25 : 0.12);
 }
 
-// 아이템 낙하 (5콤보): 탄약 +5 / 확산탄 5발 / 폭죽탄 5발 중 무작위
+// 아이템 낙하 (5콤보): 탄약 +5 / 확산탄 5발 / 폭죽탄 10발 중 무작위
 function spawnItem(x, y) {
   const pool = COMBO_ITEMS;
   items.push({ type: pool[randInt(0, pool.length - 1)], x: clamp(x, 30, W - 30), y: Math.max(60, y), t: 0, ph: rand(0, 6) });
@@ -1308,17 +1327,22 @@ function repairOne() {
 function tryCollectItem(px, py, touch) {
   const it = items.find(o => Math.hypot(o.x - px, o.y - py) < (touch ? 38 : 28));
   if (!it) return false;
-  it.dead = true; items = items.filter(o => !o.dead);
+  collectItem(it); items = items.filter(o => !o.dead);
+  return true;
+}
+// 아이템 획득 (터치하거나, 요격탄 폭발·발칸포탄·확산탄·폭죽 자탄에 맞았을 때)
+function collectItem(it) {
+  if (it.dead) return;
+  it.dead = true;
   let txt = ITEM_TYPES[it.type].name;
   if (it.type === 'ammo') { ammo += ITEM_AMMO; ammoFlash = 1.2; }
-  else if (it.type === 'spread') spreadLeft += SPREAD_SHOTS;
-  else if (it.type === 'fw') fwLeft += FW_SHOTS;
+  else if (it.type === 'spread') { spreadLeft += SPREAD_SHOTS; lastSpecial = 'spread'; }
+  else if (it.type === 'fw') { fwLeft += FW_SHOTS; lastSpecial = 'fw'; }
   else if (it.type === 'mg') { mgT = stageMG ? 0 : Math.max(mgT, 0) + UFO_MG_TIME; mgCD = 0; }   // 발칸포 12초 (쓰던 중이면 더해짐)
   else if (it.type === 'repair') { const b = repairOne(); if (!b) { ammo += ITEM_AMMO; txt = `탄약 +${ITEM_AMMO}`; } else txt = '수리 완료!'; }
   popups.push({ x: it.x, y: it.y - 24, t: 1.4, txt: ITEM_TYPES[it.type].icon + ' ' + txt, big: true });
   for (let i = 0; i < 12; i++) particles.push({ x: it.x, y: it.y, vx: rand(-90, 90), vy: rand(-90, 60), life: 0.6, max: 0.6, size: rand(1.5, 3), color: '255,255,200', glow: true });
-  Snd.itemGet(it.type);
-  return true;
+  Snd.itemPick(it.type);
 }
 
 // 단계 클리어: 게임을 멈추고 결과 카드 표시 → 확인을 누르면 다음 단계
@@ -1502,7 +1526,8 @@ function update(dt) {
   // 떨어지는 아이템: 낙하산으로 천천히 내려오다 땅에 닿으면 사라짐
   for (const it of items) {
     it.t += dt; it.y += 42 * SK * dt; it.x += Math.sin(it.t * 2 + it.ph) * 14 * dt;
-    if (it.y >= GROUND - 12) {
+    // 내가 쏜 폭발(요격탄·발칸포탄·확산탄·폭죽 자탄·연쇄 폭발)에 닿으면 획득
+    if (blasts.some(bl => !bl.harmless && Math.hypot(bl.x - it.x, bl.y - it.y) < bl.r + ITEM_HIT_R)) { collectItem(it); continue; }    if (it.y >= GROUND - 12) {
       it.dead = true;
       for (let i = 0; i < 6; i++) particles.push({ x: it.x, y: GROUND - 6, vx: rand(-30, 30), vy: rand(-40, -10), life: 0.6, max: 0.6, size: rand(2, 3), color: '200,200,210' });
     }
@@ -1572,7 +1597,7 @@ function update(dt) {
         shake = Math.max(shake, 0.15); Snd.chargeShot();
       }
       if (m.charged) { shake = Math.max(shake, 0.25); Snd.explode(true); }
-      if (m.mg) Snd.mgPop(); else Snd.boom(0.5);   // 요격탄 공중 폭발 (맞히면 격추음이 더해짐)
+      if (m.mg) Snd.mgPop(); else Snd.explode(false);
     }
   }
   const shards = [];
@@ -2477,6 +2502,7 @@ if (new URLSearchParams(location.search).has('debug')) window.__dbg = {
 function loop(now) {
   const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
   if (state === 'play') { update(dt); for (const b of buildings) if (b.blinkT > 0) b.blinkT -= dt; }
+  Snd.vulcan(state === 'play' && introT <= 0 && mgOn() && presses.size > 0);   // 발칸포 연사음: 누르는 동안만
   updateFx(dt);
   draw(now / 1000);
   $('score').textContent = score;
