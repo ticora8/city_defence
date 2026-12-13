@@ -149,11 +149,11 @@
         </div>
         <div class="rules">
           <div class="rule" style="--c:#fb923c"><b>🔥 콤보</b><span>요격탄으로 미사일 연속 명중 · 빗나가면 리셋<br>5콤보 탄약 +5 · 7콤보 🔫 발칸포 150발</span></div>
-          <div class="rule" style="--c:#38bdf8"><b>🎁 아이템</b><span>UFO를 격추하면 낙하산 투하 · 쏴서 맞히거나 터치로 획득<br>🔱 확산탄 12발 · 🎆 폭죽탄 12발 · 🔫 발칸포 150발<br>먹은 순서대로 쓰고, 다 쓰면 다음 것으로 자동 교체</span></div>
+          <div class="rule" style="--c:#38bdf8"><b>🎁 아이템</b><span>UFO를 격추하면 낙하산 투하 · 쏴서 맞히거나 터치로 획득<br>🔱 확산탄 12발 · 🎆 폭죽탄 20발 · 🔫 발칸포 150발<br>먹은 순서대로 쓰고, 다 쓰면 다음 것으로 자동 교체</span></div>
           <div class="rule" style="--c:#a3e635"><b>🚀 탄약</b><span>70발로 시작해 다음 단계로 이어짐<br>✈ 격추하면 충전 · 소형 +3~6 · 중형 +15~50</span></div>
           <div class="rule" style="--c:#fde047"><b>🛠 보급</b><span>단계가 끝날 때마다 하나 선택<br>건물 회복 2칸 · 실탄 +30 · 요격범위 +2</span></div>
           <div class="rule" style="--c:#fdba74"><b>🎯 조작</b><span>꾹 눌렀다 떼면 차지샷 (탄약 3, 큰 폭발)<br>한 발로 여러 개 → 탄약 환급 · 동시 3발</span></div>
-          <div class="rule" style="--c:#a7f3d0"><b>👾 보너스</b><span>UFO 격추: 아이템 1개 무작위 · ✨황금 미사일<br>5의 배수 단계: 발칸포 무제한 + 마지막에 보스 (체력 15 · 발칸포 1발 0.5)</span></div>
+          <div class="rule" style="--c:#a7f3d0"><b>👾 보너스</b><span>UFO 격추: 아이템 1개 무작위 · ✨황금 미사일<br>5의 배수 단계: 발칸포·폭죽탄·확산탄 중 골라서 무제한 + 마지막에 보스 (체력 15 · 발칸포 1발 0.5)</span></div>
           <div class="rule" style="--c:#f87171"><b>💣 폭격</b><span>7단계~ 중형, 13단계~ 소형 폭격기<br>건물·포대에 맞으면 탄약 -5%</span></div>
           <div class="rule" style="--c:#94a3b8"><b>🏢 도시</b><span>빌딩 3발 · 집 2발 · 차량 1발<br>단계 끝 보급에서 회복을 고르면 2칸 복구</span></div>
           <div class="rule wide" style="--c:#ef4444"><b>🛡 최후 방어</b><span>건물·차량이 1개만 남으면 포대 내구도 <b class="hp">■■■■■</b> 5칸 · 포대나 폐허에 맞을 때마다 1칸씩 감소 → 포대가 무너지면 <b>게임끝</b></span></div>
@@ -178,6 +178,12 @@
         <p>셋 중 <b>하나</b>를 고르세요.</p>
         <div class="shop" id="cardList"></div>
         <p id="ownedCards" style="font-size:13px;color:#94a3b8"></p>
+      </div>
+      <div class="card hidden" id="weaponCard">
+        <h1>⚠ 특수 단계</h1>
+        <p class="big">장착하고 싶은 무기를 고르세요</p>
+        <p>이번 단계 내내 <b>실탄 무제한</b> · 마지막에 보스 출현</p>
+        <div class="shop" id="weaponList"></div>
       </div>
       <div class="card hidden" id="pauseCard">
         <h1>⏸ 일시정지</h1>
@@ -310,8 +316,11 @@ const useQueue = (doneTxt) => {
   const q = queueHead(); if (!q) return;
   if (--q.n <= 0) { itemQueue.shift(); popups.push({ x: site.x, y: site.y - 90, t: 1.4, txt: doneTxt, red: true }); }
 };
-const itemMgOn = () => !stageMG && !(mgT > 0) && queueHead() && queueHead().type === 'mg';   // 아이템 발칸포(발 수 제한)를 쓰는 중
-const mgOn = () => mgT > 0 || stageMG || !!itemMgOn();
+// 특수 단계 무기: 단계 시작 전에 고른 무기를 단계 내내 무제한으로 씀 ('mg' 발칸포 / 'fw' 폭죽탄 / 'spread' 확산탄, 보통 단계는 null)
+let stageW = null, pickedW = null;
+const stageShotW = () => stageW === 'fw' || stageW === 'spread' ? stageW : null;   // 특수 단계의 무제한 폭죽탄·확산탄
+const itemMgOn = () => !stageMG && !(mgT > 0) && !stageShotW() && queueHead() && queueHead().type === 'mg';   // 아이템 발칸포(발 수 제한)를 쓰는 중
+const mgOn = () => (mgT > 0 && !stageShotW()) || stageMG || !!itemMgOn();   // 특수 단계에서 폭죽탄·확산탄을 고르면 남은 발칸포 시간은 아껴 둠
 // 확산탄 (UFO 아이템): 5번 쏠 수 있음. 1번 쏠 때 5발이 7도 범위로 퍼져 나가고, 탄마다 요격범위 20. 안 맞은 탄은 계속 날아가 뒤의 물체도 격추
 const SPREAD_SHOTS = 12, SPREAD_N = 5, SPREAD_DEG = 7, SPREAD_R = 20, SPREAD_SPEED = 1.2;
 const MAX_SHOTS = 3;                        // 공중에 동시에 날 수 있는 요격탄 수 (카드로 +1씩)
@@ -322,7 +331,7 @@ const WAVES = 3, WAVE_SPLIT = [0.3, 0.3], WAVE_BREAK = 2.5, LAST_WAVE_FAST = 0.7
 const BOSS_MG_DMG = 0.5;   // 발칸포 탄 1발이 보스에 주는 피해
 const BOSS_HP = 15,BOSS_PTS = 10, BOSS_AMMO = 10, BOSS_SUBS = 5;
 const SUB_DRAG = 3.5, SUB_IMMUNE = 0.6;   // 보스 자탄: 가로 공기저항(클수록 처음에 빨리 퍼짐) / 퍼지는 동안 요격 안 되는 시간(초)
-const UFO_FROM = 3, UFO_EVERY = [18, 30], UFO_PTS = 10, UFO_MG_SHOTS = 150;   // UFO: 3단계부터 18~30초마다 지나감. 격추하면 확산탄 12 / 폭죽탄 12 / 발칸포 150발 중 무작위 투하
+const UFO_FROM = 3, UFO_EVERY = [18, 30], UFO_PTS = 10, UFO_MG_SHOTS = 150;   // UFO: 3단계부터 18~30초마다 지나감. 격추하면 확산탄 12 / 폭죽탄 20 / 발칸포 150발 중 무작위 투하
 const GOLD_CHANCE = 0.07, GOLD_PTS = 5, GOLD_AMMO = 5;     // 황금 미사일: 일반·고속 미사일 중 7%
 const STAGE_INTRO = 1.5, STAGE_INTRO_SPECIAL = 2.5;   // 단계 시작 표시 시간(초) — 이 동안은 게임이 멈춰 있음
 let introT = 0, introMax = STAGE_INTRO;
@@ -342,10 +351,12 @@ const ITEM_AMMO = 5;                     // 탄약 아이템: +5발
 const BIG_BLAST_MULT = 1;                // (요격범위 아이템은 없어짐)
 const SLOW_FACTOR = 0.2;                 // (감속 아이템은 없어짐 — slowT는 항상 0)
 // 폭죽탄: 조준점에서 일반 요격 폭발 + 360도 사방으로 자탄 12발. 자탄 요격범위 15, 안 맞으면 계속 날아감
-const FW_SHOTS = 12, FW_N = 24, FW_R = 15, FW_SPEED = 0.72;   // 자탄 속도: 요격탄의 0.72배 (예전 0.9에서 20% 느리게)
-const FW_SAFE = 0.1;   // 자탄이 터져 나온 뒤 이 시간(초) 동안은 맞아도 안 터지고 퍼짐 (원탄이 맞힌 미사일 위에서 한꺼번에 터지지 않게)
+const FW_SHOTS = 20, FW_N = 24, FW_R = 15, FW_SPEED = 0.72;   // 자탄 속도: 요격탄의 0.72배 (예전 0.9에서 20% 느리게)
+// 폭죽탄을 쓰는 동안 난이도: 미사일 등장 간격 ×0.8 (20% 빠르게), 등장할 때 40% 확률로 2발이 동시에 (단계 전체 미사일 수는 그대로)
+const FW_RUSH_INTERVAL = 0.8, FW_RUSH_DOUBLE = 0.4;
+const FW_SAFE = 0.1;  // 자탄이 터져 나온 뒤 이 시간(초) 동안은 맞아도 안 터지고 퍼짐 (원탄이 맞힌 미사일 위에서 한꺼번에 터지지 않게)
 // 지금 포대가 쏘는 것: (7콤보·특수 단계) 발칸포 > 먹은 무기 줄의 맨 앞 > 기본 요격탄
-const weaponNow = () => mgOn() ? 'mg' : queueHead() ? queueHead().type : 'normal';
+const weaponNow = () => mgOn() ? 'mg' : stageShotW() || (queueHead() ? queueHead().type : 'normal');
 const WEAPON_NAMES = {
   mg:     { txt: '🔫 발칸포 장착', color: '#fdba74' },
   spread: { txt: '🔱 확산탄 장착', color: '#fb923c' },
@@ -886,7 +897,8 @@ function startStage(stage) {
   waveNo = 1; waveTotal = 1 + pendingWaves.length; waveBreak = 0;
   stageShots = 0; stageHits = 0;
   const special = isSpecial(stage);
-  stageMG = special; bossDue = special;   // 특수 단계: 미사일이 모두 끝나면 보스 등장
+  stageW = special ? (pickedW || 'mg') : null; pickedW = null;   // 특수 단계: 고른 무기 (고르는 화면을 거치지 않았으면 발칸포)
+  stageMG = stageW === 'mg'; bossDue = special;   // 특수 단계: 미사일이 모두 끝나면 보스 등장
   introMax = introT = special ? STAGE_INTRO_SPECIAL : STAGE_INTRO;   // 화면 가운데 'N단계'를 크게 보여주고 1.5초(특수 단계 2.5초) 뒤 시작
   if (special) { Snd.alarm(); Snd.itemGet('mg'); }
   curWeapon = weaponNow(); weaponBanner = null;   // 단계 시작 때는 '○○ 장착'을 따로 띄우지 않음 (특수 단계는 시작 화면에서 발칸포를 알려 줌)
@@ -1035,8 +1047,8 @@ function ufoDown(bl) {
   const u = ufo; ufo = null; ufoT = rand(UFO_EVERY[0], UFO_EVERY[1]);
   countHit(bl, false);
   addScore(UFO_PTS);
-  // 확산탄 12발 / 폭죽탄 12발 / 발칸포 150발 중 무작위 낙하산 (특수 단계는 이미 발칸포라 앞의 둘 중에서)
-  const pool = stageMG ? ['spread', 'fw'] : ['spread', 'fw', 'mg'];
+  // 확산탄 12발 / 폭죽탄 20발 / 발칸포 150발 중 무작위 낙하산 (특수 단계는 이미 발칸포라 앞의 둘 중에서)
+  const pool = ['spread', 'fw', 'mg'].filter(t => t !== stageW);   // 특수 단계는 고른 무기를 빼고
   const type = pool[randInt(0, pool.length - 1)];
   items.push({ type, x: clamp(u.x, 30, W - 30), y: Math.max(60, u.y), t: 0, ph: rand(0, 6) }); Snd.itemDrop();
   addBlast(u.x, u.y, 40, '160,255,200', true);
@@ -1144,8 +1156,8 @@ function splitShards(e, out) {
 
 function fire(px, py, touch, charged) {
   if (state !== 'play' || reload > 0 || introT > 0) return;
-  // 먹은 무기 줄 맨 앞이 확산탄·폭죽탄이면 그걸 씀 (탄약 안 씀)
-  const head = queueHead();
+  // 특수 단계에서 고른 폭죽탄·확산탄(무제한), 아니면 먹은 무기 줄 맨 앞이 확산탄·폭죽탄이면 그걸 씀 (탄약 안 씀)
+  const sw = stageShotW(), head = sw ? { type: sw } : queueHead();
   if (head && head.type === 'spread') return fireSpread(px, py, touch);
   const fw = !!head && head.type === 'fw';
   if (!fw && ammo <= 0) {                                   // 탄약 없음
@@ -1166,7 +1178,7 @@ function fire(px, py, touch, charged) {
   for (const p of planes) { const d = Math.hypot(p.x - px, p.y - py); if (d < bd + 10) { bd = d; tgt = p; } }
   if (ufo) { const d = Math.hypot(ufo.x - px, ufo.y - py); if (d < bd + 10) { bd = d; tgt = ufo; } }
   const src = site;
-  if (fw) useQueue('🎆 폭죽탄 다 씀'); else ammo -= charged ? CHARGE_COST : 1;
+  if (fw) { if (!sw) useQueue('🎆 폭죽탄 다 씀'); } else ammo -= charged ? CHARGE_COST : 1;
   stageShots++; gameShots++;
   const m = launch(src, tgt, px, py);
   m.charged = !!charged; m.fw = fw;
@@ -1212,7 +1224,7 @@ function fireSpread(px, py, touch) {
     const a = a0 + (i - (SPREAD_N - 1) / 2) * (SPREAD_DEG / (SPREAD_N - 1)) * Math.PI / 180;
     interceptors.push({ x: center.x, y: center.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, trail: [], mg: true, pellet: true, r: SPREAD_R, color: '255,170,60', vol });
   }
-  useQueue('🔱 확산탄 다 씀'); stageShots++; gameShots++; reload = 0.18;
+  if (!stageShotW()) useQueue('🔱 확산탄 다 씀'); stageShots++; gameShots++; reload = 0.18;
   for (let i = 0; i < 10; i++) particles.push({ x: center.x, y: center.y, vx: rand(-60, 60), vy: rand(-20, 40), life: 0.5, max: 0.5, size: rand(3, 6), color: '255,190,120' });
   Snd.launch(); Snd.chargeShot();
 }
@@ -1312,7 +1324,7 @@ function countHit(bl, isMissile) {
       popups.push({ x: bl.x, y: bl.y - 60, t: 1.2, txt: `${combo}콤보 탄약 +${COMBO_AMMO5}발`, big: true });
       Snd.comboUp(2); Snd.refill();
     }
-    if (combo === COMBO_MG_AT && !stageMG) {                         // 7콤보: 발칸포 150발
+    if (combo === COMBO_MG_AT && !stageW) {                         // 7콤보: 발칸포 150발
       // 먹어 둔 발칸포가 줄에 있으면 거기에 150발을 더하고, 없으면 줄 맨 뒤에 발칸포 150발을 붙임
       const q = itemQueue.find(q => q.type === 'mg');
       if (q) q.n += COMBO_MG_SHOTS; else itemQueue.push({ type: 'mg', n: COMBO_MG_SHOTS });
@@ -1335,7 +1347,7 @@ function killFx(e) {
   shake = Math.max(shake, big ? 0.25 : 0.12);
 }
 
-// 아이템 낙하 (5콤보): 탄약 +5 / 확산탄 12발 / 폭죽탄 12발 중 무작위
+// 아이템 낙하 (5콤보): 탄약 +5 / 확산탄 12발 / 폭죽탄 20발 중 무작위
 function spawnItem(x, y) {
   const pool = COMBO_ITEMS;
   items.push({ type: pool[randInt(0, pool.length - 1)], x: clamp(x, 30, W - 30), y: Math.max(60, y), t: 0, ph: rand(0, 6) });
@@ -1404,8 +1416,9 @@ function stageClear() {
   $('clearCard').classList.remove('hidden'); $('overlay').classList.remove('hidden');
 }
 function nextStage() {
-  if (state !== 'clear' && state !== 'shop') return;
-  $('clearCard').classList.add('hidden'); $('shopCard').classList.add('hidden'); $('overlay').classList.add('hidden');
+  if (state !== 'clear' && state !== 'shop' && state !== 'weapon') return;
+  if (isSpecial(level + 2) && !pickedW) return openWeaponPick();   // 특수 단계 전: 무기부터 고름
+  $('clearCard').classList.add('hidden'); $('shopCard').classList.add('hidden'); $('weaponCard').classList.add('hidden'); $('overlay').classList.add('hidden');
   state = 'play';
   combo = 0; bigT = 0; slowT = 0;   // 콤보는 단계마다 새로. 떨어지는 아이템·남은 확산탄·폭죽탄·발칸포 시간은 다음 단계로 그대로 이어짐
   startStage(level + 2);   // 건물·탄약은 그대로, 미사일만 새로
@@ -1444,6 +1457,24 @@ function openShop() {
   }
   $('ownedCards').textContent = `지금 요격범위 ${interceptR} · 탄약 ${ammo}발`;
   $('clearCard').classList.add('hidden'); $('shopCard').classList.remove('hidden'); $('overlay').classList.remove('hidden');
+}
+// 특수 단계 무기 고르기: 발칸포 / 폭죽탄 / 확산탄 (단계 내내 무제한)
+const STAGE_WEAPONS = [
+  { id: 'mg',     icon: '🔫', name: '발칸포', desc: '꾹 누르면 1초에 25발 연사' },
+  { id: 'fw',     icon: '🎆', name: '폭죽탄', desc: '맞히거나 조준점에서 터지며 자탄 24개' },
+  { id: 'spread', icon: '🔱', name: '확산탄', desc: '한 번에 5발이 부채꼴로 퍼짐' },
+];
+function openWeaponPick() {
+  state = 'weapon';
+  const list = $('weaponList'); list.innerHTML = '';
+  for (const w of STAGE_WEAPONS) {
+    const b = document.createElement('button'); b.className = 'opt';
+    b.innerHTML = `${w.icon} ${w.name} <span class="cost">무제한</span><small>${w.desc}</small>`;
+    b.onclick = () => { if (state !== 'weapon') return; pickedW = w.id; Snd.itemGet(w.id === 'mg' ? 'mg' : 'big'); nextStage(); };
+    list.appendChild(b);
+  }
+  $('clearCard').classList.add('hidden'); $('shopCard').classList.add('hidden');
+  $('weaponCard').classList.remove('hidden'); $('overlay').classList.remove('hidden');
 }
 function pickCard(c) {
   if (state !== 'shop') return;
@@ -1502,7 +1533,12 @@ function update(dt) {
   reload -= dt;
   if (!over) {
     spawnT -= dt;
-    if (spawnT <= 0 && waveQueue.length) { spawnEnemy(); spawnT = spawnInterval() * rand(0.7, 1.3) * (waveNo === waveTotal && waveTotal > 1 ? LAST_WAVE_FAST : 1); }
+    if (spawnT <= 0 && waveQueue.length) {
+      const fwRush = weaponNow() === 'fw' && !stageW;   // 폭죽탄 아이템을 쓰는 동안: 미사일이 20% 빨리 나오고, 가끔 2발이 한꺼번에 나옴 (특수 단계는 제외)
+      spawnEnemy();
+      if (fwRush && waveQueue.length && Math.random() < FW_RUSH_DOUBLE) spawnEnemy();
+      spawnT = spawnInterval() * rand(0.7, 1.3) * (waveNo === waveTotal && waveTotal > 1 ? LAST_WAVE_FAST : 1) * (fwRush ? FW_RUSH_INTERVAL : 1);
+    }
     // 웨이브 사이: 이번 웨이브 미사일이 모두 사라지면 2.5초 쉬고 다음 웨이브
     if (!waveQueue.length && pendingWaves.length && !enemies.some(e => e.kind !== 'bomb')) {
       if (!waveBreak) {
@@ -1527,7 +1563,7 @@ function update(dt) {
   }
   // 아이템 효과 시간
   if (bigT > 0) bigT -= dt;
-  if (mgT > 0 && !(waveBreak > 0) && !stageMG && (mgT -= dt) <= 0) {   // 특수 단계(무제한 발칸포) 동안은 남은 발칸포 시간을 아껴 둠   // 웨이브 사이 쉬는 동안은 발칸포 시간이 줄지 않음                 // 발칸포 12초 끝 → 원래 포대로
+  if (mgT > 0 && !(waveBreak > 0) && !stageW && (mgT -= dt) <= 0) {   // 특수 단계(무제한 발칸포) 동안은 남은 발칸포 시간을 아껴 둠   // 웨이브 사이 쉬는 동안은 발칸포 시간이 줄지 않음                 // 발칸포 12초 끝 → 원래 포대로
     mgT = 0;
     if (!stageMG) { popups.push({ x: site.x, y: site.y - 90, t: 1.8, txt: '🔫 발칸포 끝 — 포대로 복귀', big: true, red: true }); Snd.empty(); }
   }
@@ -2084,7 +2120,7 @@ function drawSite() {
   ctx.font = 'bold 25px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = red ? '#ff4d4d' : blink ? '#fde047' : low ? '#f87171' : '#ffffff';
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)';
-  const ammoTxt = stageMG ? '🔫 ∞' : vul ? '🔫 ' + Math.ceil(mgT) + '초' : vulItem ? '🔫 ' + queueHead().n : '🚀 ' + ammo;
+  const ammoTxt = stageW ? { mg: '🔫', fw: '🎆', spread: '🔱' }[stageW] + ' ∞' : vul ? '🔫 ' + Math.ceil(mgT) + '초' : vulItem ? '🔫 ' + queueHead().n : '🚀 ' + ammo;
   ctx.strokeText(ammoTxt, x, y + 25); ctx.fillText(ammoTxt, x, y + 25);
   ctx.textBaseline = 'alphabetic';
   // 동시 발사 가능 수: 남은 칸만큼 하늘색 점
@@ -2284,7 +2320,7 @@ function drawStageIntro() {
   const band = ctx.createLinearGradient(0, 0, W, 0);                // 가로 띠
   const bc = special ? '60,4,8' : '5,8,25';
   band.addColorStop(0, `rgba(${bc},0)`); band.addColorStop(0.5, `rgba(${bc},.8)`); band.addColorStop(1, `rgba(${bc},0)`);
-  ctx.fillStyle = band; ctx.fillRect(0, cy - 70, W, stageMG ? 200 : 125);
+  ctx.fillStyle = band; ctx.fillRect(0, cy - 70, W, stageW ? 200 : 125);
   if (special) {                                                    // 특수 단계: 붉게 깜박이는 화면 테두리 + 양옆 경광등
     const on = Math.sin(now * 14) > 0;
     ctx.strokeStyle = on ? 'rgba(255,40,40,.9)' : 'rgba(255,40,40,.25)'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, W - 10, H - 10);
@@ -2304,10 +2340,10 @@ function drawStageIntro() {
   ctx.strokeText(sub, W / 2, cy + 40); ctx.fillText(sub, W / 2, cy + 40);
   ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(W / 2 - 80, cy + 58, 160, 3);   // 남은 시간 막대
   ctx.fillStyle = '#7dd3fc'; ctx.fillRect(W / 2 - 80, cy + 58, 160 * (1 - p), 3);
-  if (stageMG) {                                     // 특수 단계: 포대가 기관총으로 바뀌었음을 알림
+  if (stageW) {                                      // 특수 단계: 고른 무기를 알림
     const blink = Math.sin(now * 8) > -0.3;
     ctx.font = 'bold 20px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = blink ? '#fdba74' : '#fb923c';
-    const t1 = '🔫 포대가 발칸포로 바뀌었어요!', t2 = '꾹 누르면 연사 · 실탄 무제한';
+    const t1 = { mg: '🔫 발칸포', fw: '🎆 폭죽탄', spread: '🔱 확산탄' }[stageW] + ' 장착!', t2 = (stageW === 'mg' ? '꾹 누르면 연사 · ' : '') + '실탄 무제한';
     ctx.strokeText(t1, W / 2, cy + 92); ctx.fillText(t1, W / 2, cy + 92);
     ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#fde68a';
     ctx.strokeText(t2, W / 2, cy + 116); ctx.fillText(t2, W / 2, cy + 116);
@@ -2455,9 +2491,9 @@ function draw(time) {
   if (combo >= 2) status.push([`🔥 ${combo} COMBO${comboMult(combo) > 1 ? ' ×' + comboMult(combo) : ''}`, comboMult(combo) > 1 ? '#fb923c' : '#fde047']);
   if (bigT > 0) status.push([`💥 요격범위+15% ${bigT.toFixed(1)}s`, '#fde047']);
   if (slowT > 0) status.push([`⏳ 감속 ${slowT.toFixed(1)}s`, '#fde047']);
-  if (stageMG) status.push(['▶ 🔫 발칸포 · 실탄 무제한', '#fdba74']);
+  if (stageW) status.push([{ mg: '▶ 🔫 발칸포', fw: '▶ 🎆 폭죽탄', spread: '▶ 🔱 확산탄' }[stageW] + ' · 실탄 무제한', '#fdba74']);
   else if (mgT > 0) status.push([`▶ 🔫 발칸포 ${mgT.toFixed(1)}초`, '#fdba74']);
-  const busy = stageMG || mgT > 0;   // 시간제·무제한 발칸포를 쓰는 동안 먹은 무기는 대기
+  const busy = !!stageW || mgT > 0;   // 시간제·무제한 발칸포를 쓰는 동안 먹은 무기는 대기
   itemQueue.forEach((q, i) => {
     const T = ITEM_TYPES[q.type], unit = q.type === 'mg' ? '발' : '';
     const nm = q.type === 'mg' ? '발칸포' : q.type === 'fw' ? '폭죽탄' : '확산탄';
@@ -2499,7 +2535,7 @@ function start() {
   Snd.init(); Snd.tempo = MUSIC_BASE_TEMPO; Snd.startMusic();
   reset(); state = 'play';
   $('pauseBtn').classList.remove('hidden2'); $('pauseBtn').textContent = '⏸';
-  ['startCard', 'overCard', 'pauseCard', 'clearCard', 'shopCard'].forEach(id => $(id).classList.add('hidden'));
+  ['startCard', 'overCard', 'pauseCard', 'clearCard', 'shopCard', 'weaponCard'].forEach(id => $(id).classList.add('hidden'));
   $('overlay').classList.add('hidden');
 }
 function gameOver() {
@@ -2551,7 +2587,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Enter' || e.key === ' ') {
     if (state === 'paused') resumeGame();
     else if (state === 'clear') afterClear();
-    else if (state === 'shop') return;                 // 상점에서는 직접 골라야 함
+    else if (state === 'shop' || state === 'weapon') return;   // 보급·무기는 직접 골라야 함
     else if (state !== 'play') start();
   }
 });
