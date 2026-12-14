@@ -228,24 +228,34 @@ const STAGE_TABLE = [
   [10,  7,  4,  7,  0,  0,  0,  2, 1.4,    0,  5, 10,    1, 15, 23,   110, 180, 140, 150, 140, 150, 140, 230],   // 7
   [ 8,  5,  0, 10,  4,  0,  0,  3, 1.3,    0,  5, 10,    1, 15, 23,   110, 180, 140, 150, 140, 150, 140, 230],   // 8
   [ 7,  6,  0, 10,  4,  0,  0,  3, 1.3,    0,  5, 10,    2, 15, 23,   120, 180, 140, 150, 140, 150, 140, 230],   // 9
-  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.0,    0, 10, 10,    0,  0,  0,   120, 180, 140, 160, 160, 180, 140, 260],   // 10 (특수 단계)
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 10,    0,  0,  0,   120, 180, 140, 160, 160, 180, 140, 260],   // 10 (특수 단계)
   [ 5,  5,  0,  5,  5,  5,  0,  5, 1.2,    0,  5, 10,    3, 30, 37,   120, 180, 140, 150, 140, 150, 140, 240],   // 11
   [ 5,  8,  0,  4,  5,  5,  0,  3, 1.2,    0,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 12
   [ 5,  5,  0,  5,  5,  6,  0,  4, 1.2,    1,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 13
   [ 5,  7,  0,  5,  5,  5,  0,  3, 1.2,    1,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 14
-  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.0,    0, 10, 10,    0,  0,  0,   130, 180, 150, 160, 160, 180, 140, 260],   // 15 (특수 단계)
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 10,    0,  0,  0,   130, 180, 150, 160, 150, 180, 140, 260],   // 15 (특수 단계)
   [ 0,  0,  5,  8,  7,  9,  0,  1, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 16
   [ 0,  0,  6,  8,  7,  9,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 17
   [ 0,  0,  7,  8,  7,  8,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 18
   [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 19
-  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.0,    0, 10, 10,    0,  0,  0,   130, 180, 180, 150, 180, 180, 140, 260],   // 20 (특수 단계)
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 180, 180, 160, 250],   // 20 (특수 단계)
+  [ 0,  0,  5,  8,  7,  9,  0,  1, 1.2,    1,  5, 12,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 21
+  [ 0,  0,  6,  8,  7,  9,  0,  0, 1.2,    1,  5, 12,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 22
+  [ 0,  0,  7,  8,  7,  8,  0,  0, 1.2,    1,  5, 12,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 23
+  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 12,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 24
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 160, 250],   // 25 (특수 단계)
+  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 14,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 26
+  [ 0,  0,  6,  8,  7,  9,  0,  0, 1.2,    1,  5, 14,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 27
+  [ 0,  0,  7,  8,  7,  8,  0,  0, 1.2,    1,  5, 14,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 28
+  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 14,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 29
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 160, 250],   // 30 (특수 단계)
 ];
 const COUNT_COL = { normal: 0, fast: 1, mirv: 2, turn: 3, split: 4, turn2: 5, glide: 6, hyper: 7 };   // 표에서 각 미사일 수 칸
 const SPEED_COL = { normal: 15, fast: 16, mirv: 17, turn: 18, split: 19, turn2: 20, glide: 21, hyper: 22 };   // 표에서 각 미사일 속도 칸 (분열 조각도 분열미사일 속도)
 const COL_INTERVAL = 8, COL_SMALL = 9, COL_MED = 12;   // 출현간격 / 소형기 3칸 시작 / 중형폭격기 3칸 시작
 const isSpecial = st => st % 5 === 0;               // 특수 단계: 5·10·15·20·25… (포대가 발칸포, 실탄 무한, 마지막에 보스)
-// 21단계부터: 19단계(특수 단계는 20단계)를 기준으로 단계마다 미사일 종류별 +1발, 속도 +2%씩 (나머지 값은 그대로)
-const AFTER_BASE = 19, AFTER_BASE_SPECIAL = 20, AFTER_ADD = 1, AFTER_SPEED_UP = 1.02;
+// 31단계부터: 29단계(특수 단계는 30단계)를 기준으로 단계마다 미사일 종류별 +1발, 속도 +2%씩 (나머지 값은 그대로)
+const AFTER_BASE = 29, AFTER_BASE_SPECIAL = 30, AFTER_ADD = 1, AFTER_SPEED_UP = 1.02;
 // 특수(발칸포) 단계는 초고속 미사일을 표의 60%만 (발칸포로 막기 너무 어려웠음)
 const SPECIAL_HYPER_MULT = 0.6;
 const stageRowCache = {};
@@ -287,7 +297,7 @@ const ETYPE = {
   bomb:    { sp: 0,            pts: 1, trail: '120,120,130', size: 1 },   // 폭격기가 떨어뜨리는 폭탄 (중력으로 낙하)
   split:   { pts: 1, trail: '45,212,191', body: '#5eead4', flame: '#ccfbf1', glow: '#14b8a6', size: 1.35 },   // 분열미사일: 처음 맞으면 2개로 쪼개짐
   shard:   { pts: 1, trail: '94,234,212', body: '#99f6e4', flame: '#ecfeff', glow: '#2dd4bf', size: 0.95 },  // 분열 조각
-  glide:   { pts: 1, trail: '163,230,53', body: '#a3e635', flame: '#ecfccb', glow: '#84cc16', size: 1.15 },   // 활강 미사일: 곡선(S자·좌회전·우회전)으로 내려옴
+  glide:   { pts: 1, trail: '163,230,53', body: '#a3e635', flame: '#ecfccb', glow: '#84cc16', size: 1.15 },   // 활강 미사일: S자·뱀·C자·갈고리·흔들 곡선으로 휘며 내려옴
   boss:    { pts: 0, trail: '255,90,50', body: '#111827', flame: '#fdba74', glow: '#ef4444', size: 2.6, fixed: 55 },   // 특수 단계 보스: 검은 로켓, S자로 활공 낙하
   sub:     { pts: 1, trail: '255,120,60', body: '#1f2937', flame: '#fdba74', glow: '#ef4444', size: 1 },   // 보스가 터지며 뿌리는 자탄 7발 (사방으로 흩어져 낙하)
 };
@@ -354,7 +364,9 @@ const SLOW_FACTOR = 0.2;                 // (감속 아이템은 없어짐 — s
 const FW_SHOTS = 20, FW_N = 24, FW_R = 15, FW_SPEED = 0.72;   // 자탄 속도: 요격탄의 0.72배 (예전 0.9에서 20% 느리게)
 // 폭죽탄을 쓰는 동안 난이도: 미사일 등장 간격 ×0.8 (20% 빠르게), 등장할 때 40% 확률로 2발이 동시에 (단계 전체 미사일 수는 그대로)
 const FW_RUSH_INTERVAL = 0.8, FW_RUSH_DOUBLE = 0.4;
-const FW_SAFE = 0.1;  // 자탄이 터져 나온 뒤 이 시간(초) 동안은 맞아도 안 터지고 퍼짐 (원탄이 맞힌 미사일 위에서 한꺼번에 터지지 않게)
+// 효과음 크기: 확산탄 발사음은 포대 발사음과 비슷하게(조금 크게), 폭죽탄 터지는 소리는 요격 폭발음과 비슷하게. 폭죽 소리는 앞 1초만
+const SPREAD_SND_VOL = 0.36, FW_SND_VOL = 0.32, FW_SND_LEN = 1.0;
+const FW_SAFE = 0.1; // 자탄이 터져 나온 뒤 이 시간(초) 동안은 맞아도 안 터지고 퍼짐 (원탄이 맞힌 미사일 위에서 한꺼번에 터지지 않게)
 // 지금 포대가 쏘는 것: (7콤보·특수 단계) 발칸포 > 먹은 무기 줄의 맨 앞 > 기본 요격탄
 const weaponNow = () => mgOn() ? 'mg' : stageShotW() || (queueHead() ? queueHead().type : 'normal');
 const WEAPON_NAMES = {
@@ -471,6 +483,8 @@ const Snd = {
     load('boom.mp3', 'boomBuf');   // 요격 폭발 효과음 파일 (없으면 예전 합성음)
     load('shot.mp3', 'shotBuf');   // 포대 사격 효과음 파일 (없으면 예전 합성음)
     load('item.mp3', 'itemBuf');   // 아이템 획득 효과음 파일 (없으면 예전 합성음)
+    load('spread.mp3', 'spreadBuf');   // 확산탄 발사 효과음 파일 (없으면 예전 합성음)
+    load('fwpop.mp3', 'fwBuf');        // 폭죽탄 터질 때 효과음 파일 (5초 중 앞 1초만 씀, 없으면 예전 합성음)
     this.boomVoices = 0;
   },
   // 폭발 효과음 파일 재생: vol 크기, rate 빠르기(1보다 작으면 더 낮고 묵직). 동시에 너무 많이 겹치지 않게 제한
@@ -522,6 +536,21 @@ const Snd = {
     this.env(g, t, 0.005, peak, dur);
     s.connect(f).connect(g).connect(dest || this.sfx); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   },
+  // 파일 효과음 한 번 재생: skip초부터 len초만, 끝 fade초 동안 잦아듦
+  playClip(buf, vol, skip, len, fade) {
+    const ac = this.ac, t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = buf; s.playbackRate.value = 0.97 + Math.random() * 0.06;
+    g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len - fade); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(g).connect(this.sfx); s.start(t, skip); s.stop(t + len + 0.02);
+  },
+  // 확산탄 발사음 (파일 없으면 예전 소리: 포대 발사음 + 차지샷 소리)
+  spreadShot() { if (!this.ac) return;
+    if (this.spreadBuf) return this.playClip(this.spreadBuf, SPREAD_SND_VOL, 0.08, 0.9, 0.25);
+    this.launch(); this.chargeShot(); },
+  // 폭죽탄 터지는 소리: 5초짜리 파일에서 앞 1초만 (파일 없으면 예전 차지샷 소리)
+  fwPop() { if (!this.ac) return;
+    if (this.fwBuf) return this.playClip(this.fwBuf, FW_SND_VOL, 0.02, FW_SND_LEN, 0.25);
+    this.chargeShot(); },
   // 효과음
   launch() { if (!this.ac) return; const t = this.ac.currentTime;
     if (this.shotBuf) {                       // 효과음 파일: 앞의 무음 0.075초를 건너뛰고 0.6초만 재생
@@ -905,7 +934,7 @@ function startStage(stage) {
   spawnT = 0.3;           // 시작 후 첫 미사일까지
   ufoT = rand(8, 20);
   // 배경음악: 1~3단계는 기본 템포, 이후 3단계마다 10%씩 빨라짐 (4~6단계 1.1배, 7~9단계 1.21배 …, 너무 빨라지지 않게 200에서 멈춤)
-  Snd.tempo = Math.min(200, MUSIC_BASE_TEMPO * Math.pow(1.1, Math.floor((stage - 1) / 3)));
+  Snd.tempo = MUSIC_BASE_TEMPO;   // 배경음악 속도: 1~3단계 속도 그대로 끝까지 유지 (예전엔 3단계마다 10%씩 빨라졌음)
   // 처음 등장하는 미사일·폭격 알림 (여러 개면 아래로 줄지어 표시)
   let n = 0;
   const first = (col, txt, red) => { if (stage === firstStageWith(col)) popups.push({ x: W / 2, y: 175 + 34 * n++, t: 4.5, txt, big: true, purple: !red, red }); };
@@ -1078,28 +1107,55 @@ function makeEnemy(kind, x, y, alive, b) {
   return e;
 }
 
-// 활강 미사일: 시작점→목표를 잇는 3차 베지어 곡선을 따라 일정한 속도로 내려옴
-//  모양 3가지: S자(양쪽으로 한 번씩 휨) / 좌회전·우회전(한쪽으로 크게 휘며 돌아 들어옴)
+// 활강 미사일: 시작점→목표 사이에 꺾임점을 여러 개 찍고, 그 점들을 부드럽게 잇는 곡선(캣멀롬)을 따라 일정한 속도로 내려옴
+//  예전처럼 크게 한 번 돌지 않고, 작고 급하게 여러 번 휘어서 변칙적으로 떨어짐
+//  모양 (무작위, 좌우도 무작위):
+//   S   : 양쪽으로 한 번씩 휨 (S자)
+//   뱀  : 좌우로 3~4번 짧게 꿈틀거림
+//   C   : 한쪽으로 불룩하게 돌아 들어옴 (C자)
+//   갈고리: 비스듬히 내려오다 낮은 고도에서 홱 꺾어 들어옴 (J자)
+//   흔들 : 꺾임점마다 휘는 쪽·크기가 제멋대로
+//  [꺾임점 위치(시작→목표 비율), 옆으로 벗어나는 정도(직선 거리 L에 대한 비율, +/-는 좌우)]
+const GLIDE_SHAPES = {
+  S:     () => { const a = rand(0.13, 0.2);  return [[0.28, a], [0.62, -a]]; },
+  snake: () => { const a = rand(0.07, 0.11), n = randInt(3, 4); return Array.from({ length: n }, (_, i) => [0.12 + 0.72 * (i + 0.5) / n, (i % 2 ? -a : a) * rand(0.8, 1.15)]); },
+  C:     () => { const a = rand(0.15, 0.22); return [[0.25, a * 0.75], [0.5, a], [0.72, a * 0.6]]; },
+  hook:  () => { const a = rand(0.2, 0.27);  return [[0.3, a * 0.5], [0.6, a], [0.86, a * 0.95]]; },
+  wobble:() => { const a = 0.14; return [[0.22, rand(-a, a)], [0.45, rand(-a, a)], [0.68, rand(-a, a)]]; },
+};
+const GLIDE_SAMPLES = 14;   // 꺾임점 사이를 잘게 나누는 수 (곡선을 꺾은선으로 만들어 길이에 따라 이동)
 function makeGlidePath(e, tx, ty) {
   const dx = tx - e.x, dy = ty - e.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-  const shape = ['S', 'L', 'R'][randInt(0, 2)], A = L * (shape === 'S' ? rand(0.3, 0.42) : rand(0.35, 0.5));
-  const side = shape === 'L' ? -1 : 1, k2 = shape === 'S' ? -1 : 1;
-  const cp = (f, off) => ({ x: clamp(e.x + ux * L * f + nx * off, 20, W - 20), y: e.y + uy * L * f + ny * off });
-  const P = [{ x: e.x, y: e.y }, cp(0.3, A * side), cp(0.7, A * side * k2), { x: tx, y: ty }];
-  let len = 0, prev = P[0];
-  for (let i = 1; i <= 24; i++) { const q = bez(P, i / 24); len += Math.hypot(q.x - prev.x, q.y - prev.y); prev = q; }
-  e.path = { P, len, u: 0 }; e.shape = shape;
+  const names = Object.keys(GLIDE_SHAPES), shape = names[randInt(0, names.length - 1)], side = Math.random() < 0.5 ? -1 : 1;
+  const way = [{ x: e.x, y: e.y }];
+  for (const [f, off] of GLIDE_SHAPES[shape]()) way.push({ x: clamp(e.x + ux * L * f + nx * L * off * side, 20, W - 20), y: e.y + uy * L * f + ny * L * off * side });
+  way.push({ x: tx, y: ty });
+  // 캣멀롬 곡선으로 꺾임점들을 매끄럽게 이어 꺾은선으로 만들기
+  const pts = [way[0]], at = i => way[Math.max(0, Math.min(way.length - 1, i))];
+  for (let i = 0; i < way.length - 1; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    for (let s = 1; s <= GLIDE_SAMPLES; s++) {
+      const t = s / GLIDE_SAMPLES, t2 = t * t, t3 = t2 * t;
+      const cr = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      pts.push({ x: clamp(cr(p0.x, p1.x, p2.x, p3.x), 12, W - 12), y: cr(p0.y, p1.y, p2.y, p3.y) });
+    }
+  }
+  e.path = { pts, i: 0, f: 0 }; e.shape = shape;
   moveGlide(e, 0);
 }
-const bez = (P, u) => { const a = 1 - u; return { x: a*a*a*P[0].x + 3*a*a*u*P[1].x + 3*a*u*u*P[2].x + u*u*u*P[3].x, y: a*a*a*P[0].y + 3*a*a*u*P[1].y + 3*a*u*u*P[2].y + u*u*u*P[3].y }; };
-const bezD = (P, u) => { const a = 1 - u; return { x: 3*a*a*(P[1].x-P[0].x) + 6*a*u*(P[2].x-P[1].x) + 3*u*u*(P[3].x-P[2].x), y: 3*a*a*(P[1].y-P[0].y) + 6*a*u*(P[2].y-P[1].y) + 3*u*u*(P[3].y-P[2].y) }; };
 function moveGlide(e, dt) {
   const g = e.path, sp = enemySpeed(e.T);
-  const d0 = bezD(g.P, g.u), m0 = Math.hypot(d0.x, d0.y) || 1;
-  g.u = Math.min(1, g.u + sp * dt / m0);                 // 곡선 위에서 일정한 속도로 전진
-  const q = bez(g.P, g.u), d = bezD(g.P, g.u), m = Math.hypot(d.x, d.y) || 1;
-  e.x = q.x; e.y = q.y; e.vx = d.x / m * sp; e.vy = d.y / m * sp;   // 지금 진행 방향 (락온 예측·그리기용)
-  if (g.u >= 1) e.path = null;                           // 곡선 끝: 그 방향 그대로 직진 (목표 건물이 낮아졌을 때)
+  let left = sp * dt;                                     // 이번에 갈 거리만큼 꺾은선을 따라 전진 (일정한 속도)
+  while (g.i < g.pts.length - 1) {
+    const a = g.pts[g.i], b = g.pts[g.i + 1], seg = Math.hypot(b.x - a.x, b.y - a.y) || 0.0001, rest = seg * (1 - g.f);
+    if (left < rest) { g.f += left / seg; break; }
+    left -= rest; g.i++; g.f = 0;
+  }
+  const done = g.i >= g.pts.length - 1, a = g.pts[Math.min(g.i, g.pts.length - 2)], b = g.pts[Math.min(g.i + 1, g.pts.length - 1)];
+  const seg = Math.hypot(b.x - a.x, b.y - a.y) || 1, f = done ? 1 : g.f;
+  e.x = a.x + (b.x - a.x) * f; e.y = a.y + (b.y - a.y) * f;
+  e.vx = (b.x - a.x) / seg * sp; e.vy = (b.y - a.y) / seg * sp;   // 지금 진행 방향 (락온 예측·그리기용)
+  if (done) { e.path = null; e.x += e.vx * left / sp; e.y += e.vy * left / sp; }   // 곡선 끝: 그 방향 그대로 직진 (목표 건물이 낮아졌을 때)
 }
 // 1번꺾는 미사일: 정해진 높이에서 한 번 방향을 틀어 다른 건물(가능하면 멀리 떨어진 곳)로 돌진
 function turnMissile(e, minAngle = TURN_MIN_ANGLE) {
@@ -1226,7 +1282,7 @@ function fireSpread(px, py, touch) {
   }
   if (!stageShotW()) useQueue('🔱 확산탄 다 씀'); stageShots++; gameShots++; reload = 0.18;
   for (let i = 0; i < 10; i++) particles.push({ x: center.x, y: center.y, vx: rand(-60, 60), vy: rand(-20, 40), life: 0.5, max: 0.5, size: rand(3, 6), color: '255,190,120' });
-  Snd.launch(); Snd.chargeShot();
+  Snd.spreadShot();
 }
 // 요격탄 발사: src(포대·보조 포대·드론)에서 목표 예측 지점으로
 function launch(src, tgt, px, py, spMul = 1) {
@@ -1673,10 +1729,10 @@ function update(dt) {
           const a = a0 + i * 6.2832 / FW_N;
           interceptors.push({ x: m.tx, y: m.ty, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, trail: [], mg: true, pellet: true, r: FW_R, color: '240,130,250', vol: m, safe: FW_SAFE });
         }
-        shake = Math.max(shake, 0.15); Snd.chargeShot();
+        shake = Math.max(shake, 0.15); Snd.fwPop();
       }
       if (m.charged) { shake = Math.max(shake, 0.25); Snd.explode(true); }
-      if (m.mg) Snd.mgPop(); else Snd.explode(false);
+      if (m.fw) {} else if (m.mg) Snd.mgPop(); else Snd.explode(false);   // 폭죽탄 원탄은 위의 폭죽 소리만
     }
   }
   const shards = [];
