@@ -19,7 +19,9 @@
     font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif; user-select: none; }
   #wrap { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; }
   #stage { position: relative; }
-  canvas { display: block; border-radius: 10px; cursor: crosshair; box-shadow: 0 0 60px rgba(80,90,255,.25); }
+  /* 마우스 포인터: 검은 저격총 조준경 (얇은 흰 테두리로 어느 하늘에서나 보임), 가운데(14,14)가 조준점 */
+  canvas { display: block; border-radius: 10px; box-shadow: 0 0 60px rgba(80,90,255,.25);
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cg stroke='%23fff' stroke-width='3'%3E%3Ccircle cx='14' cy='14' r='8.5'/%3E%3Cpath d='M14 2v8M14 18v8M2 14h8M18 14h8'/%3E%3C/g%3E%3Cg stroke='%23000' stroke-width='1.3'%3E%3Ccircle cx='14' cy='14' r='8.5'/%3E%3Cpath d='M14 2v8M14 18v8M2 14h8M18 14h8'/%3E%3C/g%3E%3C/g%3E%3Ccircle cx='14' cy='14' r='1.4' fill='%23e11d48'/%3E%3C/svg%3E") 14 14, crosshair; }
   #hud { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; gap: 8px;
     align-items: center; pointer-events: none; font-weight: 700; font-size: 15px; }
   .pill { background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.12); padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
@@ -364,9 +366,10 @@ const SLOW_FACTOR = 0.2;                 // (감속 아이템은 없어짐 — s
 const FW_SHOTS = 20, FW_N = 24, FW_R = 15, FW_SPEED = 0.72;   // 자탄 속도: 요격탄의 0.72배 (예전 0.9에서 20% 느리게)
 // 폭죽탄을 쓰는 동안 난이도: 미사일 등장 간격 ×0.8 (20% 빠르게), 등장할 때 40% 확률로 2발이 동시에 (단계 전체 미사일 수는 그대로)
 const FW_RUSH_INTERVAL = 0.8, FW_RUSH_DOUBLE = 0.4;
-// 효과음 크기: 확산탄 발사음은 포대 발사음과 비슷하게(조금 크게), 폭죽탄 터지는 소리는 요격 폭발음과 비슷하게. 폭죽 소리는 앞 1초만
-const SPREAD_SND_VOL = 0.36, FW_SND_VOL = 0.32, FW_SND_LEN = 1.0;
-const FW_SAFE = 0.1; // 자탄이 터져 나온 뒤 이 시간(초) 동안은 맞아도 안 터지고 퍼짐 (원탄이 맞힌 미사일 위에서 한꺼번에 터지지 않게)
+// 효과음 크기: 확산탄 발사음·폭죽탄 터지는 소리는 일반 포대 발사음·요격 폭발음보다 2배쯤 크게 (바뀐 게 확 느껴지게). 폭죽 소리는 앞 1초만
+//  폭죽탄은 미사일을 맞혀서 터지든, 못 맞히고 조준점에서 터지든 같은 소리
+const SPREAD_SND_VOL = 0.75, FW_SND_VOL = 0.7, FW_SND_LEN = 1.0;
+const FW_SAFE = 0.1;// 자탄이 터져 나온 뒤 이 시간(초) 동안은 맞아도 안 터지고 퍼짐 (원탄이 맞힌 미사일 위에서 한꺼번에 터지지 않게)
 // 지금 포대가 쏘는 것: (7콤보·특수 단계) 발칸포 > 먹은 무기 줄의 맨 앞 > 기본 요격탄
 const weaponNow = () => mgOn() ? 'mg' : stageShotW() || (queueHead() ? queueHead().type : 'normal');
 const WEAPON_NAMES = {
@@ -2501,13 +2504,20 @@ function draw(time) {
     ctx.fillStyle = `rgba(${p.color},${p.smoke ? a * 0.45 : a})`;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 6.28); ctx.fill();
   }
+  // 요격탄 목표 지점 표시: 작은 X (검은 선 + 얇은 흰 테두리로 회색 하늘에서도 보임)
+  function drawScope(x, y) {
+    const r = 6;
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r);
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+  }
   for (const m of interceptors) {
     if (m.mg) { drawTrail(m.trail.slice(-8), m.color || '255,220,120', m.pellet ? 2.5 : 1.5); ctx.fillStyle = m.pellet ? '#fed7aa' : '#fff7cc'; ctx.beginPath(); ctx.arc(m.x, m.y, m.pellet ? 3 : 2, 0, 6.28); ctx.fill(); continue; }   // 발칸포 탄·확산탄: 짧은 예광탄
     drawTrail(m.trail, m.charged ? '255,170,60' : m.auto ? '167,243,208' : '125,211,252', m.charged ? 3.5 : 2);
     ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(m.x, m.y, 3, 0, 6.28); ctx.fill();
-    // 조준 표시
-    ctx.strokeStyle = 'rgba(125,211,252,.7)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(m.tx - 6, m.ty - 6); ctx.lineTo(m.tx + 6, m.ty + 6); ctx.moveTo(m.tx + 6, m.ty - 6); ctx.lineTo(m.tx - 6, m.ty + 6); ctx.stroke();
+    drawScope(m.tx, m.ty);   // 조준 표시: 저격총 조준경
   }
   for (const p of planes) drawPlane(p);
   if (ufo) drawUfo(ufo);
