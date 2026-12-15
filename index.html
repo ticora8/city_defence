@@ -221,60 +221,73 @@ const WARHEAD_SPEED = 162;               // 다탄두에서 갈라진 탄두 속
 //  | 소형기: 폭탄수, 탄약충전, 주기(초) | 중형폭격기: 폭탄수, 탄약충전, 주기(초, 0=안 나옴)
 //  | 미사일 속도(px/s): 일반, 고속, 다탄두, 1번꺾는, 분열, 2번꺾는, 활강, 초고속
 const STAGE_TABLE = [
-  [15,  5,  0,  0,  0,  0,  0,  0, 1.5,    0,  5, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 1
-  [13,  7,  0,  0,  0,  0,  0,  0, 1.5,    0,  5, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 2
-  [11,  6,  0,  3,  0,  0,  0,  0, 1.5,    0,  5, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 3
-  [10,  6,  0,  4,  0,  0,  0,  0, 1.4,    0,  5, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 4
+  [15,  5,  0,  0,  0,  0,  0,  0, 1.5,    0,  3, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 1
+  [13,  7,  0,  0,  0,  0,  0,  0, 1.5,    0,  3, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 2
+  [11,  6,  0,  3,  0,  0,  0,  0, 1.5,    0,  3, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 3
+  [10,  6,  0,  4,  0,  0,  0,  0, 1.4,    0,  3, 10,    0,  0,  0,   100, 180, 130, 150, 140, 150, 140, 230],   // 4
   [ 0,  0,  0,  0,  0,  8, 10,  7, 1.4,    0, 10, 10,    0,  0,  0,   100, 180, 130, 160, 140, 170, 140, 260],   // 5 (특수 단계)
-  [13,  7,  3,  5,  0,  0,  0,  2, 1.4,    0,  5, 10,    0,  0,  0,   110, 180, 140, 150, 140, 150, 140, 230],   // 6
-  [10,  7,  4,  7,  0,  0,  0,  2, 1.4,    0,  5, 10,    1, 15, 23,   110, 180, 140, 150, 140, 150, 140, 230],   // 7
-  [ 8,  5,  0, 10,  4,  0,  0,  3, 1.3,    0,  5, 10,    1, 15, 23,   110, 180, 140, 150, 140, 150, 140, 230],   // 8
-  [ 7,  6,  0, 10,  4,  0,  0,  3, 1.3,    0,  5, 10,    2, 15, 23,   120, 180, 140, 150, 140, 150, 140, 230],   // 9
+  [13,  7,  3,  5,  0,  0,  0,  2, 1.4,    0,  3, 10,    0,  0,  0,   110, 180, 140, 150, 140, 150, 140, 230],   // 6
+  [10,  7,  4,  7,  0,  0,  0,  2, 1.4,    0,  3, 10,    1, 15, 23,   110, 180, 140, 150, 140, 150, 140, 230],   // 7
+  [ 8,  5,  0, 10,  4,  0,  0,  3, 1.3,    0,  3, 10,    1, 15, 23,   110, 180, 140, 150, 140, 150, 140, 230],   // 8
+  [ 7,  6,  0, 10,  4,  0,  0,  3, 1.3,    0,  3, 10,    2, 15, 23,   120, 180, 140, 150, 140, 150, 140, 230],   // 9
   [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 10,    0,  0,  0,   120, 180, 140, 160, 160, 180, 140, 260],   // 10 (특수 단계)
-  [ 5,  5,  0,  5,  5,  5,  0,  5, 1.2,    0,  5, 10,    3, 30, 37,   120, 180, 140, 150, 140, 150, 140, 240],   // 11
-  [ 5,  8,  0,  4,  5,  5,  0,  3, 1.2,    0,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 12
-  [ 5,  5,  0,  5,  5,  6,  0,  4, 1.2,    1,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 13
-  [ 5,  7,  0,  5,  5,  5,  0,  3, 1.2,    1,  5, 10,    3, 30, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 14
+  [ 5,  5,  0,  5,  5,  5,  0,  5, 1.2,    0,  3, 10,    3, 20, 37,   120, 180, 140, 150, 140, 150, 140, 240],   // 11
+  [ 5,  8,  0,  4,  5,  5,  0,  3, 1.2,    0,  3, 10,    3, 20, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 12
+  [ 5,  5,  0,  5,  5,  6,  0,  4, 1.2,    1,  3, 10,    3, 20, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 13
+  [ 5,  7,  0,  5,  5,  5,  0,  3, 1.2,    1,  3, 10,    3, 20, 37,   130, 180, 150, 150, 140, 150, 140, 240],   // 14
   [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 10,    0,  0,  0,   130, 180, 150, 160, 150, 180, 140, 260],   // 15 (특수 단계)
-  [ 0,  0,  5,  8,  7,  9,  0,  1, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 16
-  [ 0,  0,  6,  8,  7,  9,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 17
-  [ 0,  0,  7,  8,  7,  8,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 18
-  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 10,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 19
-  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 180, 180, 160, 250],   // 20 (특수 단계)
-  [ 0,  0,  5,  8,  7,  9,  0,  1, 1.2,    1,  5, 12,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 21
-  [ 0,  0,  6,  8,  7,  9,  0,  0, 1.2,    1,  5, 12,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 22
-  [ 0,  0,  7,  8,  7,  8,  0,  0, 1.2,    1,  5, 12,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 23
-  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 12,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 24
+  [ 0,  0,  5,  8,  7,  9,  0,  1, 1.2,    1,  3, 10,    3, 20, 40,   130, 180, 150, 150, 140, 150, 140, 240],   // 16
+  [ 0,  0,  6,  8,  7,  9,  0,  0, 1.2,    1,  3, 10,    3, 20, 40,   130, 180, 150, 150, 140, 150, 140, 240],   // 17
+  [ 0,  0,  7,  8,  7,  8,  0,  0, 1.2,    1,  3, 10,    3, 20, 40,   130, 180, 150, 150, 140, 150, 140, 240],   // 18
+  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  3, 10,    3, 20, 40,   130, 180, 150, 150, 140, 150, 140, 240],   // 19
+  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 160, 250],   // 20 (특수 단계)
+  [ 0,  0,  0,  8,  7,  9,  5,  1, 1.2,    1,  3, 12,    4, 25, 43,   130, 180, 150, 150, 140, 150, 150, 240],   // 21
+  [ 0,  0,  0,  8,  7,  9,  6,  0, 1.2,    1,  3, 12,    4, 25, 43,   130, 180, 150, 150, 140, 150, 150, 240],   // 22
+  [ 0,  0,  0,  8,  7,  8,  7,  0, 1.2,    1,  3, 12,    4, 25, 43,   130, 180, 150, 150, 140, 150, 150, 240],   // 23
+  [ 0,  0,  0,  8,  8,  8,  8,  0, 1.2,    1,  3, 12,    4, 25, 43,   130, 180, 150, 150, 140, 150, 150, 240],   // 24
   [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 160, 250],   // 25 (특수 단계)
-  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 14,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 26
-  [ 0,  0,  6,  8,  7,  9,  0,  0, 1.2,    1,  5, 14,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 27
-  [ 0,  0,  7,  8,  7,  8,  0,  0, 1.2,    1,  5, 14,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 28
-  [ 0,  0,  8,  8,  8,  8,  0,  0, 1.2,    1,  5, 14,    4, 40, 43,   130, 180, 150, 150, 140, 150, 140, 240],   // 29
-  [ 0,  0,  0,  0,  0, 11, 12, 10, 1.2,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 160, 250],   // 30 (특수 단계)
+  [ 0,  0,  0,  8,  8,  8,  8,  0, 1.2,    1,  3, 14,    4, 30, 43,   130, 180, 150, 150, 140, 150, 160, 240],   // 26
+  [ 0,  0,  0,  8,  7,  9,  6,  0, 1.2,    1,  3, 14,    4, 30, 43,   130, 180, 150, 150, 140, 150, 170, 240],   // 27
+  [ 0,  0,  0,  8,  7,  8,  7,  0, 1.2,    1,  3, 14,    4, 30, 43,   130, 180, 150, 150, 140, 150, 180, 240],   // 28
+  [ 0,  0,  0,  8,  8,  8,  8,  0, 1.2,    1,  3, 14,    4, 30, 43,   130, 180, 150, 150, 140, 150, 180, 240],   // 29
+  [ 0,  0, 25,  0,  0,  5,  5,  0, 1.2,    0, 10, 15,    0,  0,  0,   130, 180, 170, 150, 150, 180, 180, 250],   // 30 (특수 단계)
 ];
+// 35·40·45·50 특수 단계 (55단계부터는 35·40·45·50을 차례로 반복)
+const SPECIAL_TABLE = {
+  35: [ 0,  5,  0,  0,  0,  0, 26,  5, 1.1,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 170, 250],
+  40: [ 0,  5,  0,  0,  0, 26,  0,  5, 1.1,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 180, 250],
+  45: [ 0,  0,  0,  0, 15,  0, 16,  5, 1.1,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 180, 250],
+  50: [ 0,  0, 21,  0,  0, 10,  0,  5, 1.1,    0, 10, 15,    0,  0,  0,   130, 180, 180, 150, 150, 180, 180, 250],
+};
 const COUNT_COL = { normal: 0, fast: 1, mirv: 2, turn: 3, split: 4, turn2: 5, glide: 6, hyper: 7 };   // 표에서 각 미사일 수 칸
 const SPEED_COL = { normal: 15, fast: 16, mirv: 17, turn: 18, split: 19, turn2: 20, glide: 21, hyper: 22 };   // 표에서 각 미사일 속도 칸 (분열 조각도 분열미사일 속도)
 const COL_INTERVAL = 8, COL_SMALL = 9, COL_MED = 12;   // 출현간격 / 소형기 3칸 시작 / 중형폭격기 3칸 시작
-const isSpecial = st => st % 5 === 0;               // 특수 단계: 5·10·15·20·25… (포대가 발칸포, 실탄 무한, 마지막에 보스)
-// 31단계부터: 29단계(특수 단계는 30단계)를 기준으로 단계마다 미사일 종류별 +1발, 속도 +2%씩 (나머지 값은 그대로)
-const AFTER_BASE = 29, AFTER_BASE_SPECIAL = 30, AFTER_ADD = 1, AFTER_SPEED_UP = 1.02;
+const isSpecial = st => st % 5 === 0;               // 특수 단계: 5·10·15·20·25… (고른 무기 무제한, 마지막에 보스)
+// 31~34단계: 29단계 그대로
+// 36단계부터 일반 단계: 29단계를 기준으로, 미사일 8종류 중 4종류를 무작위로 골라 8발씩 (총 32발).
+//   속도는 표 값이 150보다 낮으면 150 (150 이상이면 표 값 그대로)
+const AFTER_BASE = 29, AFTER_KINDS = 4, AFTER_EACH = 8, AFTER_MIN_SPEED = 150;
 // 특수(발칸포) 단계는 초고속 미사일을 표의 60%만 (발칸포로 막기 너무 어려웠음)
 const SPECIAL_HYPER_MULT = 0.6;
-const stageRowCache = {};
+const stageRowCache = {};   // 단계별 값 (36단계부터 고른 4종류가 한 단계 안에서 바뀌지 않게 저장, 새 게임마다 비움)
 function stageRow(stage) {
-  if (!isSpecial(stage)) return stageRowBase(stage);
   if (!stageRowCache[stage]) {
     const r = stageRowBase(stage).slice();
-    r[COUNT_COL.hyper] = Math.round(r[COUNT_COL.hyper] * SPECIAL_HYPER_MULT);
+    if (isSpecial(stage)) r[COUNT_COL.hyper] = Math.round(r[COUNT_COL.hyper] * SPECIAL_HYPER_MULT);
     stageRowCache[stage] = r;
   }
   return stageRowCache[stage];
 }
 function stageRowBase(stage) {
   if (stage <= STAGE_TABLE.length) return STAGE_TABLE[stage - 1];
-  const n = stage - STAGE_TABLE.length, r = STAGE_TABLE[(isSpecial(stage) ? AFTER_BASE_SPECIAL : AFTER_BASE) - 1].slice();
-  for (const k in COUNT_COL) if (!isSpecial(stage) || r[COUNT_COL[k]] > 0) r[COUNT_COL[k]] += n * AFTER_ADD;   // 특수 단계는 20단계에 나오는 종류만 늘림
-  for (const k in SPEED_COL) r[SPEED_COL[k]] *= Math.pow(AFTER_SPEED_UP, n);
+  if (isSpecial(stage)) return SPECIAL_TABLE[stage <= 50 ? stage : 35 + ((stage - 55) / 5 % 4) * 5];   // 55→35, 60→40, 65→45, 70→50, 75→35 …
+  const r = STAGE_TABLE[AFTER_BASE - 1].slice();
+  if (stage < 36) return r;                                   // 31~34단계
+  const kinds = Object.keys(COUNT_COL);
+  for (const k of kinds) r[COUNT_COL[k]] = 0;
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  for (const k of kinds.slice(0, AFTER_KINDS)) r[COUNT_COL[k]] = AFTER_EACH;
+  for (const k in SPEED_COL) r[SPEED_COL[k]] = Math.max(AFTER_MIN_SPEED, r[SPEED_COL[k]]);
   return r;
 }
 const firstStageWith = col => STAGE_TABLE.findIndex(r => r[col] > 0) + 1;   // 처음 등장하는 단계
@@ -825,7 +838,7 @@ const PLANE_TYPES = [
   { id: 'medium', pts: 2, speed: BOMBER_SPEED,       size: 1.1,  body: '#4b5320', label: '#fdba74', prop: true },   // 프로펠러 중형 폭격기
 ];
 // 지금 단계의 항공기 설정: 주기(0이면 안 나옴) / 탄약 충전 / 폭탄 수
-const SMALL_REFILL_MULT = 0.6;   // 소형기 탄약 충전량을 표의 60%로 (5 → 3, 특수 단계 10 → 6)
+const SMALL_REFILL_MULT = 1;     // 소형기 탄약 충전량: 표 값 그대로 (표에 실제 값 3 · 특수 단계 10을 적음)
 function planeCfg(T) {
   const r = stageRow(level + 1);
   const c = T.id === 'small' ? COL_SMALL : COL_MED;
@@ -958,6 +971,7 @@ function reset() {
   buildings = buildCity();
   enemies = []; interceptors = []; blasts = []; particles = []; popups = [];
   planes = []; planeTimers = PLANE_TYPES.map(() => null); ammoFlash = 0;
+  for (const k in stageRowCache) delete stageRowCache[k];   // 36단계부터 무작위로 고르는 미사일 종류를 새 게임마다 다시
   ammo = START_AMMO; prevAcc = null; gameShots = 0; gameHits = 0; kills = 0;
   interceptR = INTERCEPT_R_START; combo = 0; points = 0; items = []; rings = []; bigT = 0; slowT = 0; mgT = 0; itemQueue = []; mushrooms = []; curWeapon = 'normal'; weaponBanner = null;
   elapsed = 0; score = 0; shake = 0; reload = 0; flash = 0; over = false;
@@ -983,7 +997,63 @@ function damageSite(where) {
   if (s.hp > 0) s.hp--;
   site.hits++; site.hitFlash = 0.8; shake = 0.7;
   popups.push({ x: site.x, y: site.y - 80, t: 1.6, txt: s.hp ? `${where} 포대 내구도 ${s.hp}/${s.maxHp}` : '포대 붕괴!', red: true, big: true });
-  if (s.hp === 0) Snd.collapse(); else Snd.hitBuilding();
+  if (s.hp === 0) { Snd.collapse(); breakSite(); } else Snd.hitBuilding();
+}
+// 포대 파괴 영상: 포탑 윗부분(돔 2조각 + 포신 + 파편)이 폭발과 함께 깨져 날아가 땅에 떨어지고, 남은 밑동은 불타며 연기를 뿜음
+const WRECK_GRAV = 520;   // 조각이 떨어지는 중력(px/s²)
+function breakSite() {
+  if (site.wreck) return;
+  const { x, y } = site, cy = y - 18, pieces = [];
+  const jag = n => Array.from({ length: n }, () => rand(-3, 3));
+  // 돔 왼쪽·오른쪽 반쪽 (깨진 쪽은 들쭉날쭉): 중심 기준 좌표
+  for (const side of [-1, 1]) {
+    const poly = [[0, 0]];
+    for (let i = 0; i <= 8; i++) { const a = Math.PI + (side < 0 ? 0 : Math.PI / 2) + i * (Math.PI / 2) / 8; poly.push([Math.cos(a) * 20, Math.sin(a) * 20]); }
+    const j = jag(4); for (let i = 0; i < 4; i++) poly.push([side * (2 + j[i]), -20 + (i + 1) * 4]);   // 금 간 단면
+    pieces.push({ poly, color: '#64748b', edge: '#334155', x: x + side * 4, y: cy, vx: side * rand(120, 200), vy: rand(-380, -300), a: 0, va: side * rand(4, 7) });
+  }
+  // 포신: 위로 높이 튕겨 오르며 빙글빙글
+  const bc = mgOn() ? '#7f1d1d' : '#cbd5e1';
+  pieces.push({ poly: [[-4, -14], [4, -14], [4, 14], [-4, 14]], color: bc, edge: '#1f2937', x, y: y - 44, vx: rand(-80, 80), vy: rand(-520, -440), a: site.angle + Math.PI / 2, va: rand(-12, 12), cap: true });
+  // 작은 파편 8개
+  for (let i = 0; i < 8; i++) {
+    const r = rand(3, 6), n = randInt(3, 5), poly = Array.from({ length: n }, (_, k) => { const a = k / n * 6.28 + rand(-0.4, 0.4); return [Math.cos(a) * r * rand(0.6, 1.2), Math.sin(a) * r * rand(0.6, 1.2)]; });
+    const a = rand(-2.6, -0.5);
+    pieces.push({ poly, color: i % 2 ? '#475569' : '#94a3b8', edge: '#1e293b', x: x + rand(-14, 14), y: cy - rand(0, 12), vx: Math.cos(a) * rand(140, 300), vy: Math.sin(a) * rand(240, 420), a: rand(0, 6), va: rand(-14, 14) });
+  }
+  site.wreck = { t: 0, pieces, smokeT: 0 };
+  addBlast(x, cy, 60, '255,150,60', true); addBlast(x, cy - 16, 36, '255,230,160', true);
+  for (let i = 0; i < 40; i++) { const a = rand(-3.1, 0); particles.push({ x, y: cy, vx: Math.cos(a) * rand(80, 320), vy: Math.sin(a) * rand(80, 360), life: rand(0.5, 1.1), max: 1.1, size: rand(1.5, 3.5), color: i % 3 ? '255,190,80' : '255,240,200', glow: true, grav: true }); }
+  shake = 1; flash = 0.5; Snd.explode(true);
+}
+function updateWreck(dt) {
+  const w = site.wreck; if (!w) return;
+  w.t += dt;
+  for (const p of w.pieces) {
+    if (p.rest) continue;
+    p.vy += WRECK_GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+    if (p.x < 6 || p.x > W - 6) { p.vx *= -0.5; p.x = clamp(p.x, 6, W - 6); }
+    if (p.y >= GROUND - 3 && p.vy > 0) {                        // 땅에 닿으면 튕기다 멈춤
+      p.y = GROUND - 3; p.vy *= -0.32; p.vx *= 0.55; p.va *= 0.5;
+      if (Math.abs(p.vy) < 40) { p.vy = 0; p.rest = true; }
+      for (let i = 0; i < 4; i++) particles.push({ x: p.x, y: GROUND - 2, vx: rand(-40, 40), vy: rand(-60, -15), life: 0.6, max: 0.6, size: rand(2, 4), color: '120,110,100', smoke: true });
+    }
+  }
+  if ((w.smokeT -= dt) <= 0) {                                   // 부서진 밑동에서 검은 연기
+    w.smokeT = 0.08;
+    particles.push({ x: site.x + rand(-14, 14), y: site.y - 18, vx: rand(-10, 10), vy: rand(-60, -35), life: 2.2, max: 2.2, size: rand(4, 7), color: '40,40,48', smoke: true });
+  }
+}
+function drawWreck() {
+  const w = site.wreck; if (!w) return;
+  for (const p of w.pieces) {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+    ctx.fillStyle = p.color; ctx.strokeStyle = p.edge; ctx.lineWidth = 1;
+    ctx.beginPath(); p.poly.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (p.cap) { ctx.fillStyle = '#111827'; ctx.fillRect(-4, -14, 8, 4); }
+    if (!p.rest && w.t < 1.6) { ctx.fillStyle = `rgba(255,170,60,${0.5 * (1 - w.t / 1.6)})`; ctx.beginPath(); ctx.arc(0, 0, 3, 0, 6.28); ctx.fill(); }   // 달궈진 조각
+    ctx.restore();
+  }
 }
 
 function spawnEnemy() {
@@ -1571,7 +1641,7 @@ function hitBuilding(e) {
     o.vx = (tx - ox) / d * sp; o.vy = (ty - oy) / d * sp;
   }
   // 게임끝: 포대가 붕괴하면 (건물이 모두 무너져도 포대가 버티면 계속)
-  if (!over && site.tgt.hp === 0) { over = true; setTimeout(gameOver, 1200); }
+  if (!over && site.tgt.hp === 0) { over = true; setTimeout(gameOver, 2400); }   // 포탑이 깨져 날아가는 걸 보여준 뒤 게임끝 화면
 }
 
 // 보스 미사일 착탄: 떨어진 곳에서 가까운 건물(차량 포함) 3채를 한 번에 무너뜨리고 버섯구름
@@ -1820,6 +1890,7 @@ function update(dt) {
 }
 
 function updateFx(dt) {
+  updateWreck(dt);
   for (const p of particles) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
     if (p.grav) p.vy += 300 * dt;
@@ -2133,6 +2204,14 @@ function drawSite() {
   if (site.hitFlash > 0 && Math.sin(performance.now() / 40) > 0) ctx.globalAlpha = 0.55;   // 피격 시 깜박임
   ctx.fillStyle = site.hits ? '#3b4250' : '#4b5563';
   ctx.beginPath(); ctx.moveTo(x - 42, y); ctx.lineTo(x - 30, y - 18); ctx.lineTo(x + 30, y - 18); ctx.lineTo(x + 42, y); ctx.fill();
+  if (site.wreck) {                                  // 파괴됨: 돔·포신은 날아가고 깨진 밑동만 (들쭉날쭉한 윗면 + 그을음)
+    ctx.fillStyle = '#1f2430';
+    ctx.beginPath(); ctx.moveTo(x - 30, y - 18);
+    [[-22, -25], [-15, -19], [-8, -28], [0, -21], [6, -27], [13, -18], [21, -24], [30, -18]].forEach(([dx, dy]) => ctx.lineTo(x + dx, y + dy));
+    ctx.lineTo(x + 30, y - 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,120,40,.55)'; ctx.fillRect(x - 18, y - 20, 36, 2);   // 잘린 단면이 벌겋게
+    ctx.restore();
+  } else {
   ctx.fillStyle = '#64748b';
   ctx.beginPath(); ctx.arc(x, y - 18, 20, Math.PI, 0); ctx.fill();
   // 포신
@@ -2148,6 +2227,7 @@ function drawSite() {
     ctx.fillStyle = reload > 0 ? '#f87171' : '#38bdf8'; ctx.fillRect(-4, -28, 8, 4);
   }
   ctx.restore();
+  }
   if (site.hits) {                                   // 피격 흔적 (그을음·균열)
     ctx.fillStyle = 'rgba(0,0,0,.45)';
     for (let i = 0; i < Math.min(site.hits, 4); i++) { ctx.beginPath(); ctx.ellipse(x - 22 + i * 15, y - 8 - (i % 2) * 6, 7, 4, 0, 0, 6.28); ctx.fill(); }
@@ -2496,7 +2576,7 @@ function draw(time) {
   // 지면
   ctx.fillStyle = '#1b1f2e'; ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20);
   ctx.fillStyle = '#2d3348'; ctx.fillRect(-20, GROUND, W + 40, 4);
-  drawSite();
+  drawSite(); drawWreck();
   for (const c of mushrooms) drawCloud(c);
 
   for (const p of particles) {
